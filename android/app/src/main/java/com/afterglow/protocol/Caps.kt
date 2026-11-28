@@ -18,6 +18,7 @@ fun capDrop(x: Double, y: Double) {
 fun capTake(c: Cap) {
     val (nm, col) = CPD[c.k]!!
     S.cpn++
+    pfx(when (c.k) { 'h' -> "heal"; 'b' -> "emp"; else -> "collect" }, P.x, P.y + (if (c.k == 'b') 44 else 24), if (c.k == 'b') 2.0 else 1.0)
     when (c.k) {
         'h' -> { P.hp = Math.min(P.mh, P.hp + Math.round(P.mh * .25)); burst(P.x, P.y, 24.0, col, 260.0, .6, 4.0); snd(660.0, .25, "triangle", .07) }
         'm' -> { for (q in S.gm) q.vac = true; fxR(P.x, P.y, Math.max(W, H) * .6, col, .5); snd(880.0, .3, "sine", .07) }

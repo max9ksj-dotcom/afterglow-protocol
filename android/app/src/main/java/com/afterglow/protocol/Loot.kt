@@ -66,6 +66,7 @@ fun bkOpts(mn: Int): List<Opt> {
     return o
 }
 fun chestOpen(o: Wo) {
+    pfx("collect", o.x, o.y + 20, 2.0)
     burst(o.x, o.y, 30.0, "#ffd24a", 300.0, .7, 4.0); fxR(o.x, o.y, 90.0, "#ffd24a", .4); snd(520.0, .3, "triangle", .08)
     var q: List<Opt> = opts(1).shuffled()
     q = (q.filter { it.ev } + q.filter { !it.ev }).take(3)
@@ -73,6 +74,7 @@ fun chestOpen(o: Wo) {
     choose("보급 상자 — 하나를 고르세요", q, "#ffd24a")
 }
 fun shrineUse(o: Wo) {
+    pfx("collect", o.x, o.y + 10, 2.0)
     burst(o.x, o.y, 36.0, "#5fd8ff", 340.0, .8, 4.0); fxR(o.x, o.y, 140.0, "#5fd8ff", .5); snd(740.0, .4, "sine", .08)
     val ks = SHV.keys.shuffled().take(3)
     choose("신전 충전 완료 — 축복 하나를 고르세요", ks.map { k ->
@@ -175,7 +177,7 @@ fun woX(o: Wo, d: Double, dt: Double) {
         'f' -> {
             if (d < FNR && P.hp < P.mh) { o.c += dt / FNT; if (rnd() < .3) burst(o.x, o.y - 10, 1.0, "#5dff8a", 80.0, .5, 2.0) } else o.c = Math.max(0.0, o.c - dt / (FNT * 2))
             if (o.c >= 1) {
-                o.g = true; o.ot = .6; S.wft = 45.0
+                o.g = true; o.ot = .6; S.wft = 45.0; pfx("heal", P.x, P.y + 24)
                 val v = Math.round(P.mh * FNH).toDouble(); P.hp = Math.min(P.mh, P.hp + v)
                 burst(P.x, P.y, 30.0, "#5dff8a", 280.0, .7, 4.0); fxR(o.x, o.y, 120.0, "#5dff8a", .5)
                 S.fx.add(Fx('n', 1.0, 1.0).also { it.x = P.x - 10; it.y = P.y - 34; it.vs = "+" + v.toInt(); it.cr = true }); snd(620.0, .35, "triangle", .07)

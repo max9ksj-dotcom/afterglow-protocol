@@ -135,6 +135,7 @@ fun loadData(ctx: Context) {
         }
     }
     IC.putAll(rowsMap(j.getJSONObject("IC")))
+    j.optJSONObject("PFX")?.let { loadPfx(it) }
     ICP.putAll(pal(j.getJSONObject("ICP")))
     dataTop = strs(j.getJSONArray("TOP"))
     j.getJSONArray("LG").let { a -> dataLg = List(a.length()) { strs(a.getJSONArray(it)) } }

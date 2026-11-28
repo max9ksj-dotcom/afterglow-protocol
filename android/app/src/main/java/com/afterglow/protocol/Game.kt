@@ -31,7 +31,7 @@ class En(val k: String) {
     var tl = 0.0; var dx = 0.0; var dy = 0.0; var tr: Double? = null; var rg = false; var na = 0; var lp: String? = null; var sm = 0.0
     var php: Int? = null; var dmf = 1.0; var sm2 = 0.0; var tp: Double? = null; var cast = 0; var cw: String? = null
     var wl: List<String>? = null; var cid: String? = null; var rd: String? = null; var dcv = 12.0; var ax: Int? = null
-    var hid = false; var en: String? = null; var ec = 0.0; var sh = 0.0; var pst = 0; var cc = 0; var ds = false; var bag = ArrayList<String>(); var bgr = false
+    var hid = false; var pft = 0.0; var en: String? = null; var ec = 0.0; var sh = 0.0; var pst = 0; var cc = 0; var ds = false; var bag = ArrayList<String>(); var bgr = false
 }
 class Pl {
     var x = 0.0; var y = 0.0; var hp = 100.0; var mh = 100.0; var mh0 = 100.0; var xp = 0.0; var lv = 1; var nx = 8.0; var inv = 0.0
@@ -78,7 +78,7 @@ class St(val w0: String, @JvmField var T: Double) {
     var hf = 1.0; var xo = 0.0; var lastSwap: Double? = null; var rivalId: String? = null; var rcs: Spr? = null; var t3 = false
     var cur: List<Opt> = emptyList(); var bonus = false
     var oc = 0; var fl = 0; var mut: Mut? = null; var mk2 = 0.0; var db = 0.0; var da = 0.0; var dv = 0.0; var tt = 0.0; var cr0 = 0; var rush = false
-    val wo = ArrayList<Wo>(); var gd = 0.0; var chn = 0; var wst = 0.0; var wft = 0.0; var wbt = 0.0; val bks = LinkedHashMap<String, Int>(); val bkv = HashMap<String, Double>()
+    val wo = ArrayList<Wo>(); var gd = 0.0; var chn = 0; var wst = 0.0; var wft = 0.0; var wbt = 0.0; val px = ArrayList<Px>(); val bks = LinkedHashMap<String, Int>(); val bkv = HashMap<String, Double>()
     val na = ArrayList<String>()
 }
 
@@ -148,7 +148,7 @@ fun bolt(x1: Double, y1: Double, x2: Double, y2: Double, c: String) {
         pts.add(doubleArrayOf(x1 + dx * u - dy / L * o, y1 + dy * u + dx / L * o))
     }
     S.fx.add(Fx('z', .22, .22).also { it.pts = pts; it.c = c })
-    burst(x2, y2, 4.0, c, 170.0, .25, 2.0)
+    burst(x2, y2, 2.0, c, 170.0, .25, 2.0); pfx("zap", x2, y2, 1.0, x2 < x1)
 }
 fun bugName(e: En, txt: String) {
     S.fx.add(Fx('m', 1.2, 1.2).also { it.x = e.x; it.y = e.y - e.r - 30; it.txt = txt })
@@ -337,10 +337,11 @@ fun hit(e: En, d0: Double, c0: String? = null) {
     e.ang = a; e.kx += cos(a) * k; e.ky += sin(a) * k
     val kk = hyp(e.kx, e.ky)
     if (kk > 520) { e.kx *= 520 / kk; e.ky *= 520 / kk }
-    burst(e.x, e.y, if (cr) 11.0 else 5.0, c, if (cr) 280.0 else 190.0, .3, 3.0, a, 1.2); burst(e.x, e.y, 2.0, "#fff", 220.0, .18, 2.0, a, 1.5)
+    if (cr) pfx("crit", e.x, e.y, 1.0, cos(a) < 0) else if (e.pft <= S.t) { e.pft = S.t + .12; pfx(if (rnd() < .5) "hit" else "hit2", e.x, e.y, 1.0, cos(a) < 0) }
+    burst(e.x, e.y, if (cr) 5.0 else 2.0, c, if (cr) 280.0 else 190.0, .3, 3.0, a, 1.2)
     if ((if (S.en.size > 90) 30 else 60) > S.fx.size) S.fx.add(Fx('n', .7, .7).also { it.x = e.x + (rnd() - .5) * 12; it.y = e.y - e.r; it.v = Math.round(d); it.cr = cr })
     snd(if (cr) 560.0 else 300 + rnd() * 90, .05, "square", .04)
-    if (cr) { shake(4.0); stop(.05); fxR(e.x, e.y, e.r * 2, "#ffd24a", .2) } else if (e.boss) shake(1.5)
+    if (cr) { shake(4.0); stop(.05) } else if (e.boss) shake(1.5)
     if (e.hp <= 0) {
         e.dead = true; S.kills++; S.cb++; S.ct = 2.2 + Math.min(2.0, tb("ct")) + rlc("combo"); S.nk = 0.0
         relKill(e)
@@ -356,7 +357,9 @@ fun hit(e: En, d0: Double, c0: String? = null) {
         S.gd += (if (e.boss) 50 else if (e.el) 15 else 1) * (1 + bv("gd"))
         S.gm.add(Gem(e.x, e.y, if (e.boss) 60.0 else e.xp, e.k))
         if (!e.boss && e.k != "mini" && (e.el || rnd() < CPC)) capDrop(e.x, e.y)
-        burst(e.x, e.y, if (e.boss) 70.0 else 16.0, e.col, 320.0, .6, 4.0); burst(e.x, e.y, 6.0, "#fff", 260.0, .3, 3.0); fxR(e.x, e.y, e.r * 2.4, e.col, .3)
+        if (e.boss) { pfx("boom", e.x, e.y + 40, 3.0); pfx("plasma", e.x, e.y, 2.0) } else if (e.el) pfx("plasma", e.x, e.y)
+        pfx("k_" + (PFK[e.k] ?: "red"), e.x, e.y + e.r * .7, if (e.sc >= 4) 2.0 else 1.0)
+        burst(e.x, e.y, if (e.boss) 40.0 else 6.0, e.col, 320.0, .6, 4.0)
         stop(if (e.boss) .3 else if (e.r > 14) .07 else .03); shake(if (e.boss) 12.0 else if (e.r > 14) 4.0 else 1.5); snd(130.0, .16, "sawtooth", .06)
         if (!e.boss && pl("rec") > 0 && S.rc <= 0) { P.hp = Math.min(P.mh, P.hp + pl("rec")); S.rc = 1.0 }
     }
@@ -365,7 +368,7 @@ fun aoe(x: Double, y: Double, r: Double, d: Double, ex: Set<En>? = null, c0: Str
     val c = c0 ?: S.cc
     S.cc = c
     S.en.each { e -> if (!e.dead && hyp(e.x - x, e.y - y) < r + e.r && !(ex != null && ex.contains(e))) { hit(e, d); cb?.invoke(e, d) } }
-    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
+    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); if (r >= 50) pfx("boom", x, y + (if (r >= 160) 70 else 36), if (r >= 160) 2.0 else 1.0); burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
 }
 fun beam(a: Double, len: Double, w: Double, n: Int, d: Double, c: String, ex: HashSet<En>? = null, ox0: Double? = null, oy0: Double? = null, cb: CB? = null) {
     val ox = ox0 ?: P.x; val oy = oy0 ?: P.y
@@ -1001,7 +1004,7 @@ fun upd(dt0: Double) {
     S.gm.removeAll { it.g }
     capUpd(dt); woUpd(dt)
     if (P.xp >= P.nx && S.run) {
-        P.xp -= P.nx; P.lv++; P.nx = xpNeed(P.lv); P.hp = Math.min(P.mh, P.hp + P.mh * up("lu")); lvup()
+        P.xp -= P.nx; P.lv++; P.nx = xpNeed(P.lv); pfx("collect", P.x, P.y + 24); P.hp = Math.min(P.mh, P.hp + P.mh * up("lu")); lvup()
     }
     if (S.rpend && S.run && (S.pg < 2 || S.pg >= 4)) { S.rpend = false; relicPick() }
     if (P.hp <= 0) {
@@ -1015,7 +1018,7 @@ fun upd(dt0: Double) {
     S.sh *= Math.pow(.01, dt); S.vg = Math.max(0.0, S.vg - dt * 1.6)
     val dr = Math.pow(.04, dt)
     S.pt.each { p -> p.l -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= dr; p.vy *= dr }
-    S.pt.removeAll { it.l <= 0 }
+    S.pt.removeAll { it.l <= 0 }; pfxUpd(dt)
 }
 
 private fun enemyStep(e: En, dt: Double, m: Stat) {
@@ -1307,6 +1310,7 @@ fun toRival() {
     S.bo = e; S.msg = "ERROR_CLONE 출현: " + c.n; S.mt = 4.0
 }
 fun fxStep(dt: Double) {
+    pfxUpd(dt)
     if (S.bt > 0) S.bt -= dt
     S.sh *= Math.pow(.01, dt); S.vg = Math.max(0.0, S.vg - dt * 1.6)
     val dr = Math.pow(.04, dt)

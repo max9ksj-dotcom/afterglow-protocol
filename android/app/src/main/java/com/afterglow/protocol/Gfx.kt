@@ -141,6 +141,7 @@ class G(var c: Canvas) {
     }
 
     fun beginPath() = path.reset()
+    fun rect(x: Double, y: Double, w: Double, h: Double) = path.addRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), Path.Direction.CW)
     fun moveTo(x: Double, y: Double) = path.moveTo(x.toFloat(), y.toFloat())
     fun lineTo(x: Double, y: Double) = path.lineTo(x.toFloat(), y.toFloat())
     fun closePath() = path.close()

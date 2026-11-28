@@ -1,0 +1,133 @@
+// pixelfx(https://github.com/patch-gg/pixelfx, MIT) 이펙트를 게임용 도트 애니메이션으로 미리 그려 넣는 개발 도구.
+// 게임은 pixelfx 코드를 직접 돌리지 않고, 여기서 뽑은 프레임(스프라이트 시트 PNG)만 재생한다 → 웹판(단일 HTML)·앱판 둘 다 같은 그림.
+//
+//   git clone https://github.com/patch-gg/pixelfx <폴더>
+//   node tools/bake_pfx.mjs <pixelfx 폴더>              → afterglow_protocol.html 안의 PFX 데이터를 다시 씀
+//   node tools/bake_pfx.mjs <pixelfx 폴더> --preview <출력폴더>  → 효과마다 확인용 PNG(프레임을 가로로 늘어놓은 것)
+//
+// 효과 목록(FX)의 각 항목: 게임 안 이름 → pixelfx 효과 id, 색(palette 등 옵션), 초당 프레임, 최대 길이(초), 씨앗(seed).
+// 색은 게임 색감(잔광 주황·하늘색·몬스터별 색)에 맞춰 바꿨다. 프레임은 빈 가장자리를 잘라 내고 원점(피벗)을 같이 저장한다.
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { deflateSync } from "node:zlib";
+
+const ROOT = resolve(process.argv[2] || "");
+const PREVIEW = process.argv.indexOf("--preview") > 0 ? process.argv[process.argv.indexOf("--preview") + 1] : null;
+const HTML = join(import.meta.dirname, "..", "afterglow_protocol.html");
+const core = await import(pathToFileURL(join(ROOT, "src/core/index.js")).href);
+const { createFrame, clearFrame, createFx, composite } = core;
+
+// 게임 색감 램프(어두움 → 밝음)
+const AMB = ["#2a0a08", "#5a160c", "#a8300f", "#e0561e", "#ff8a2a", "#ffb347", "#ffe2a0", "#ffffff"]; // 잔광 주황
+const CYAN = ["#06141e", "#0b2a40", "#11507a", "#1f86b8", "#3bbce8", "#5fd8ff", "#c8f4ff", "#ffffff"]; // 게임 하늘색
+const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffd24a", "#fff2b0", "#ffffff"];
+const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff", "#ecc8ff", "#ffffff"];
+const HEAL = ["#08201a", "#0f3f2c", "#17663e", "#24924e", "#3ec466", "#5dff8a", "#c8ffd8", "#ffffff"];
+const KILL = { // 처치 연기: 몬스터 색 계열
+  red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
+  brown: ["#1a0c06", "#3a1a08", "#6a3a1a", "#94532a", "#b86a3a", "#e0a070", "#ffe0b8"],
+  green: ["#0a1e10", "#14401c", "#2a8a3a", "#3fae46", "#5fd04a", "#a8f080", "#effff0"],
+  purple: ["#1a0a22", "#3a1450", "#6a2a88", "#8a38ac", "#b04ad0", "#e08af8", "#ffe0ff"],
+  steel: ["#0c1420", "#22344a", "#3a5068", "#52708c", "#6a8aa8", "#a8c4dc", "#eef6ff"],
+  slate: ["#0e1020", "#1e2240", "#2f3354", "#444a76", "#59608f", "#8a93c8", "#dfe4ff"],
+};
+
+export const FX = {
+  hit: { id: "impacts/hit-spark", o: { palette: AMB, height: 0, aim: 0 }, fps: 24, max: 0.32, seed: 4 },
+  hit2: { id: "impacts/hit-spark", o: { palette: AMB, height: 0, aim: 0 }, fps: 24, max: 0.32, seed: 9 },
+  crit: { id: "impacts/crit-hit", o: { palette: AMB, height: 0, aim: 0 }, fps: 20, max: 0.5, seed: 3 },
+  zap: { id: "lightning/zap-hit", o: { palette: GOLD }, fps: 20, from: 0.2, max: 0.6, seed: 3 },
+  boom: { id: "explosions/small-explosion", o: { palette: AMB, size: 0.7 }, fps: 15, max: 0.6, seed: 7 },
+  plasma: { id: "explosions/plasma-explosion", o: { palette: GOLD }, fps: 15, max: 0.8, seed: 5 },
+  emp: { id: "scifi/emp-blast", o: { palette: CYAN }, fps: 15, from: 0.45, max: 1.2, seed: 4 },
+  heal: { id: "holy/heal-aoe", o: { palette: HEAL, reach: 70 }, fps: 15, from: 0.3, max: 1.2, seed: 6 },
+  collect: { id: "pickups/collect-burst", o: { palette: GOLD }, fps: 15, max: 0.8, seed: 3 },
+  ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
+};
+
+// 색 줄이기: 이펙트마다 15색(미디언 컷) + 투명도 3단계(0·절반·불투명)를 4×4 바이어 점무늬로 → 도트 느낌, 용량 1/5 이하
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+function quantize(frames, w, h, N = 15) {
+  const pts = [];
+  for (const px of frames) for (let j = 0; j < px.length; j += 4) if (px[j + 3] >= 24) pts.push([px[j], px[j + 1], px[j + 2]]);
+  let boxes = [pts];
+  while (boxes.length < N) {
+    let bi = -1, bc = -1, br = 0;
+    boxes.forEach((b, i) => { if (b.length < 2) return; for (let c = 0; c < 3; c++) { let lo = 255, hi = 0; for (const p of b) { if (p[c] < lo) lo = p[c]; if (p[c] > hi) hi = p[c]; } if (hi - lo > br) { br = hi - lo; bi = i; bc = c; } } });
+    if (bi < 0 || br < 6) break;
+    const b = boxes[bi].sort((a, z) => a[bc] - z[bc]), m = b.length >> 1;
+    boxes.splice(bi, 1, b.slice(0, m), b.slice(m));
+  }
+  const pal = boxes.map((b) => [0, 1, 2].map((c) => Math.round(b.reduce((a, p) => a + p[c], 0) / b.length)));
+  const near = new Map();
+  const idx = (r, g, b) => { const k = (r << 16) | (g << 8) | b; let v = near.get(k); if (v === undefined) { let bd = 1e9; pal.forEach((q, i) => { const d = (q[0] - r) ** 2 * 3 + (q[1] - g) ** 2 * 4 + (q[2] - b) ** 2 * 2; if (d < bd) { bd = d; v = i; } }); near.set(k, v); } return v; };
+  // 색표: 0 = 투명, 1..N = 절반 투명, N+1..2N = 불투명
+  const plte = [[0, 0, 0], ...pal, ...pal], trns = [0, ...pal.map(() => 128), ...pal.map(() => 255)];
+  const out = frames.map((px) => { const o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = (y * w + x) * 4, a = px[j + 3] / 255; if (a < 0.1) continue; const th = BAYER[(y & 3) * 4 + (x & 3)], lv = a >= 0.5 ? (a - 0.5) * 2 > th ? 2 : 1 : a * 2 > th ? 1 : 0; if (lv) o[y * w + x] = idx(px[j], px[j + 1], px[j + 2]) + 1 + (lv === 2 ? pal.length : 0); } return o; });
+  return { plte, trns, out };
+}
+function pngIdx(w, h, ix, plte, trns) {
+  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 3;
+  const raw = Buffer.alloc((w + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w + 1)] = 0; Buffer.from(ix.buffer, ix.byteOffset + y * w, w).copy(raw, y * (w + 1) + 1); }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("PLTE", Buffer.from(plte.flat())), chunk("tRNS", Buffer.from(trns)), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+}
+function png(w, h, rgba) {
+  const crcT = new Uint32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6;
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 4 + 1)] = 0; Buffer.from(rgba.buffer, rgba.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1); }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+}
+
+async function bake(key, s) {
+  const mod = await import(pathToFileURL(join(ROOT, "src/fx", s.id + ".js")).href);
+  const meta = mod.meta, [W, H] = meta.size, [OX, OY] = meta.origin;
+  const t0 = s.from ?? 0, n = Math.max(1, Math.round((Math.min(meta.duration, s.max ?? meta.duration) - t0) * s.fps));
+  const fr = createFrame(W, H), inst = createFx(mod, { x: OX, y: OY, seed: s.seed, ...s.o });
+  if (t0 > 0) inst.update(t0);
+  const frames = [];
+  for (let i = 0; i < n; i++) {
+    if (i > 0) inst.update(1 / s.fps);
+    clearFrame(fr); inst.draw(fr);
+    const px = composite(fr, new Uint8ClampedArray(W * H * 4), null);
+    // 마지막 몇 프레임은 알파를 줄여 뚝 끊기지 않게(원본이 더 길게 사라지는 효과를 잘라 쓸 때)
+    const tail = n - i; if (tail <= 2 && meta.duration > (s.max ?? 99)) for (let j = 3; j < px.length; j += 4) px[j] = Math.round(px[j] * (tail === 2 ? 0.6 : 0.3));
+    for (let j = 3; j < px.length; j += 4) if (px[j] < 24) px[j] = 0; // 거의 안 보이는 빛 번짐은 버림(도트 느낌, 용량)
+    frames.push(px);
+  }
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (const px of frames) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) throw new Error(key + ": 빈 효과");
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, c = Math.min(n, Math.max(1, Math.ceil(Math.sqrt(n * h / w)))), r = Math.ceil(n / c);
+  const crop = frames.map((px) => { const o = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) o.set(px.subarray(((y + y0) * W + x0) * 4, ((y + y0) * W + x1 + 1) * 4), y * w * 4); return o; });
+  const q = quantize(crop, w, h), sheet = new Uint8Array(w * c * h * r);
+  q.out.forEach((ix, i) => { const cx = (i % c) * w, cy = Math.floor(i / c) * h; for (let y = 0; y < h; y++) sheet.set(ix.subarray(y * w, y * w + w), (cy + y) * w * c + cx); });
+  const data = pngIdx(w * c, h * r, sheet, q.plte, q.trns);
+  if (PREVIEW) {
+    mkdirSync(PREVIEW, { recursive: true });
+    const strip = new Uint8ClampedArray(w * n * h * 4); // 확인용: 어두운 배경 위 가로 띠
+    q.out.forEach((ix, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ix[y * w + x], b = (y * w * n + i * w + x) * 4, al = q.trns[v] / 255, cl = q.plte[v]; strip[b] = 13 + (cl[0] - 13) * al; strip[b + 1] = 16 + (cl[1] - 16) * al; strip[b + 2] = 32 + (cl[2] - 32) * al; strip[b + 3] = 255; } });
+    writeFileSync(join(PREVIEW, key + ".png"), png(w * n, h, strip));
+  }
+  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, d: data.toString("base64") };
+}
+
+const out = {};
+for (const [k, s] of Object.entries(FX)) { out[k] = await bake(k, s); console.log(k.padEnd(10), s.id.padEnd(28), out[k].w + "x" + out[k].h, out[k].n + "f", (out[k].d.length / 1024).toFixed(1) + "KB"); }
+const total = Object.values(out).reduce((a, v) => a + v.d.length, 0);
+console.log("합계", (total / 1024).toFixed(0) + "KB");
+if (!PREVIEW) {
+  const html = readFileSync(HTML, "utf8"), A = "// PFX-DATA-BEGIN", B = "// PFX-DATA-END", i = html.indexOf(A), j = html.indexOf(B);
+  if (i < 0 || j < i) throw new Error("afterglow_protocol.html에 PFX-DATA 표시가 없음");
+  const eol = html.includes("\r\n") ? "\r\n" : "\n";
+  const body = A + eol + "const PFX=" + JSON.stringify(out) + ";" + eol;
+  writeFileSync(HTML, html.slice(0, i) + body + html.slice(j));
+  console.log("afterglow_protocol.html의 PFX 데이터를 갱신함");
+}
