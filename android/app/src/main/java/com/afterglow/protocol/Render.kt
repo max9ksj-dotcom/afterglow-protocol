@@ -579,6 +579,10 @@ fun draw(g: G) {
     mk(1)
     for (mn in S.mn) {
         val ar = mn.ar <= 0; val pu = if (ar) .5 + .5 * sin(S.t * 12) else .3
+        if (FX >= 1 && PFXD.containsKey("mine")) { // 땅의 수류탄(pixelfx grenade, 심지 불꽃 반복)
+            if (ar) { g.globalAlpha = pa(.35 + .3 * pu); pRing(g, mn.x, mn.y, mn.r, "#ff785a"); g.globalAlpha = 1.0 }
+            pfxDraw(g, "mine", mn.x - 71, mn.y + 21, 2.0, false, 0, if (ar) S.t + mn.x * .01 else 0.0, true); continue
+        }
         g.fillStyle = "#333"; g.fillRect(mn.x - 6, mn.y - 6, 12.0, 12.0)
         if (ar) { g.fillStyle = "#ff5a46"; g.globalAlpha = .4 + .6 * pu } else g.fillStyle = "#cb4"
         g.fillRect(mn.x - 3, mn.y - 3, 6.0, 6.0); g.globalAlpha = 1.0

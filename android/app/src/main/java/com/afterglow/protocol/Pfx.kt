@@ -8,7 +8,7 @@ import org.json.JSONObject
 // 웹판 PFX/pfx/pfxUpd/drawPfx와 같음. tools/bake_pfx.mjs가 미리 그린 프레임 시트(PNG)를 gamedata.json의 PFX에서 읽어 재생만 한다
 class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1)
 val PFXD = HashMap<String, PfxD>()
-class Px(val k: String, val x: Double, val y: Double, val s: Double, val f: Double, val d: Int = 0, val fp: Boolean = false) { var t = 0.0 }
+class Px(val k: String, val x: Double, val y: Double, val s: Double, val f: Double, val d: Int = 0, val fp: Boolean = false, val rot: Double? = null, val lx: Double = 1.0) { var t = 0.0 }
 const val PXC = 70
 val PFK = mapOf("crawl" to "red", "bat" to "red", "charge" to "brown", "split" to "green", "mini" to "green", "spit" to "purple", "tank" to "steel", "bomb" to "slate")
 
@@ -50,7 +50,24 @@ fun pfxDraw(g: G, k: String, x: Double, y: Double, sc: Double, fl: Boolean, dk: 
     g.drawImage(D.s, sx.toDouble(), sy.toDouble(), D.w.toDouble(), D.h.toDouble(), -D.ox.toDouble(), -D.oy.toDouble(), D.w.toDouble(), D.h.toDouble()); g.restore()
     return true
 }
-fun drawPfx(g: G) { for (p in S.px) pfxDraw(g, p.k, if (p.fp) P.x else p.x, if (p.fp) P.y else p.y, p.s, p.f < 0, p.d, p.t, false) }
+fun drawPfx(g: G) { for (p in S.px) { if (p.rot != null) pfxBeam(g, p) else pfxDraw(g, p.k, if (p.fp) P.x else p.x, if (p.fp) P.y else p.y, p.s, p.f < 0, p.d, p.t, false) } }
+// 레일 광선(pixelfx arcane-beam, 웹판 pBeam과 같음): 광선 시작점(그림 원점 +15, -24)을 (x,y)에, 정확한 각도로 돌려 길이 len/168배, 굵기 w/7배(최소 1)
+const val BMX = 15.0
+const val BMY = -24.0
+const val BML = 168.0
+fun pBeam(x: Double, y: Double, a: Double, len: Double, w: Double, c: String): Boolean {
+    val k = "beam_" + when (pHue(c)) { 'v' -> "v"; 'y' -> "y"; else -> "c" }
+    if (Sn == null || FX < 1 || !PFXD.containsKey(k)) return false
+    if (S.px.size >= PXC) S.px.removeAt(0)
+    S.px.add(Px(k, x, y, Math.max(1.0, Math.round(w / 7).toDouble()), 1.0, 0, false, a, len / BML))
+    return true
+}
+fun pfxBeam(g: G, p: Px) {
+    val D = PFXD[p.k] ?: return
+    val i = Math.min(D.n - 1, Math.floor(p.t * D.fps).toInt()); val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
+    g.save(); g.lighter = false; g.translate(Math.round(p.x).toDouble(), Math.round(p.y).toDouble()); g.rotate(p.rot ?: 0.0); g.scale(p.lx, p.s)
+    g.drawImage(D.s, sx.toDouble(), sy.toDouble(), D.w.toDouble(), D.h.toDouble(), -(D.ox + BMX), -(D.oy + BMY), D.w.toDouble(), D.h.toDouble()); g.restore()
+}
 /** 각도 → 16방향 번호 */
 fun pDir(a: Double) = ((Math.round(a / (Math.PI / 8)) % 16 + 16) % 16).toInt()
 /** 색 → 계열: y 따뜻한, g 초록, c 차가운, v 보라 (웹판 pHue) */

@@ -78,7 +78,7 @@ class St(val w0: String, @JvmField var T: Double) {
     var hf = 1.0; var xo = 0.0; var lastSwap: Double? = null; var rivalId: String? = null; var rcs: Spr? = null; var t3 = false
     var cur: List<Opt> = emptyList(); var bonus = false
     var oc = 0; var fl = 0; var mut: Mut? = null; var mk2 = 0.0; var db = 0.0; var da = 0.0; var dv = 0.0; var tt = 0.0; var cr0 = 0; var rush = false
-    val wo = ArrayList<Wo>(); var gd = 0.0; var chn = 0; var wst = 0.0; var wft = 0.0; var wbt = 0.0; val px = ArrayList<Px>(); val bks = LinkedHashMap<String, Int>(); val bkv = HashMap<String, Double>()
+    val wo = ArrayList<Wo>(); var gd = 0.0; var chn = 0; var wst = 0.0; var wft = 0.0; var wbt = 0.0; val px = ArrayList<Px>(); var npf = false; val bks = LinkedHashMap<String, Int>(); val bkv = HashMap<String, Double>()
     val na = ArrayList<String>()
 }
 
@@ -274,7 +274,7 @@ fun gwell(x: Double, y: Double, r: Double) { val v = pl("dur"); if (v > 0) S.fx.
 fun mBoom(mn: Mine, k: Double) {
     if (mn.x_) return
     mn.x_ = true
-    aoe(mn.x, mn.y, mn.r, mn.d * k, null, "#f86"); burst(mn.x, mn.y, 26.0, "#fa3", 380.0, .6, 4.0); burst(mn.x, mn.y, 10.0, "#444", 200.0, .8, 5.0); shake(5.0); stop(.05)
+    S.npf = true; aoe(mn.x, mn.y, mn.r, mn.d * k, null, "#f86"); S.npf = false; pfx("mboom", mn.x, mn.y + 30, if (mn.r >= 120) 2.0 else 1.0); burst(mn.x, mn.y, 12.0, "#fa3", 380.0, .6, 4.0); shake(5.0); stop(.05)
     S.mn.each { o -> if (!o.x_ && o.ar <= 0 && hyp(o.x - mn.x, o.y - mn.y) < mn.r * 1.5) S.q.add(Q(.12) { mBoom(o, Math.min(k * 1.2, 2.0)) }) }
 }
 fun stun(e: En) {
@@ -369,7 +369,7 @@ fun aoe(x: Double, y: Double, r: Double, d: Double, ex: Set<En>? = null, c0: Str
     val c = c0 ?: S.cc
     S.cc = c
     S.en.each { e -> if (!e.dead && hyp(e.x - x, e.y - y) < r + e.r && !(ex != null && ex.contains(e))) { hit(e, d); cb?.invoke(e, d) } }
-    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); if (r >= 50) { if (pHue(c) == 'v') pfx("implo", x, y, if (r >= 160) 2.0 else 1.0) else pfx("boom", x, y + (if (r >= 160) 70 else 36), if (r >= 160) 2.0 else 1.0) }; burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
+    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); if (r >= 50 && !S.npf) { if (pHue(c) == 'v') pfx("implo", x, y, if (r >= 160) 2.0 else 1.0) else pfx("boom", x, y + (if (r >= 160) 70 else 36), if (r >= 160) 2.0 else 1.0) }; burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
 }
 fun beam(a: Double, len: Double, w: Double, n: Int, d: Double, c: String, ex: HashSet<En>? = null, ox0: Double? = null, oy0: Double? = null, cb: CB? = null) {
     val ox = ox0 ?: P.x; val oy = oy0 ?: P.y
@@ -386,7 +386,7 @@ fun beam(a: Double, len: Double, w: Double, n: Int, d: Double, c: String, ex: Ha
         val dm = d * Math.max(.4, Math.pow(.75, i.toDouble()))
         hit(h.second, dm); cb?.invoke(h.second, dm); ex?.add(h.second)
     }
-    ln(ox, oy, ox + cos(a) * len, oy + sin(a) * len, c, w + 4, .3)
+    if (!pBeam(ox, oy, a, len, w, c)) ln(ox, oy, ox + cos(a) * len, oy + sin(a) * len, c, w + 4, .3)
 }
 
 // ===== 무기 발사 =====
