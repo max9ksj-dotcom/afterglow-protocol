@@ -670,54 +670,36 @@ fun draw(g: G) {
         g.globalAlpha = 1.0; g.fillStyle = "#fff"; g.fillRect(p.x - 3, p.y - 3, 6.0, 6.0)
     }
     mk(2)
-    for (p in S.pt) { val u = p.l / p.m; val z = p.s * (.4 + u); g.globalAlpha = u; g.fillStyle = p.c; g.fillRect(p.x - z / 2, p.y - z / 2, z, z) }
+    // 이펙트(2026-11-28 도트화, 웹판과 같음): 2px 격자 + 초당 15장 계단 시간 + 단계 투명도. pixelfx 그림 이펙트는 drawPfx
+    for (p in S.pt) { val u = p.l / p.m; val z = Math.max(2.0, Math.round(p.s * (.4 + u) / 2) * 2.0); g.globalAlpha = if (u > .55) 1.0 else if (u > .25) .6 else .3; g.fillStyle = p.c; g.fillRect(px2(p.x - z / 2), px2(p.y - z / 2), z, z) }
     mk(3)
     for (f in S.fx) {
-        val u = 1 - f.l / f.m
-        g.globalAlpha = 1 - u
+        val u = fstep(f)
+        g.globalAlpha = pa(1 - u)
         when (f.t) {
-            'l' -> {
-                val w = f.w * (1 - u)
-                g.roundCap = true; g.strokeStyle = f.c; g.lineWidth = w * 3; g.globalAlpha = (1 - u) * .4; g.line(f.x1, f.y1, f.x2, f.y2)
-                g.globalAlpha = 1 - u; g.strokeStyle = "#fff"; g.lineWidth = w; g.line(f.x1, f.y1, f.x2, f.y2); g.roundCap = false
-            }
-            'z' -> {
-                g.roundJoin = true
-                for ((col, w, al) in listOf(Triple(f.c, 7.0, .45), Triple("#fff", 2.0, 1.0))) {
-                    g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = (1 - u) * al; g.beginPath()
-                    f.pts!!.forEachIndexed { i, q -> if (i != 0) g.lineTo(q[0], q[1]) else g.moveTo(q[0], q[1]) }
-                    g.stroke()
-                }
-                g.roundJoin = false
-            }
-            'r' -> { g.strokeStyle = f.c; g.lineWidth = 1 + 4 * (1 - u); g.circleStroke(f.x, f.y, f.r * (.3 + .7 * sin(u * 1.57))) }
-            'o' -> { val rr = if (f.k) f.r * (1 + u * .3) else f.r * (1 - u); g.fillStyle = f.c; g.globalAlpha = (if (f.k) 1 - u else u) * .5; g.circleFill(f.x, f.y, Math.max(1.0, rr)) }
+            'l' -> { val w = Math.max(2.0, f.w * (1 - u)); g.globalAlpha = pa((1 - u) * .45); pLine(g, f.x1, f.y1, f.x2, f.y2, f.c, w * 2.4); g.globalAlpha = pa(1 - u); pLine(g, f.x1, f.y1, f.x2, f.y2, "#fff", w) }
+            'z' -> { val ps = f.pts!!; for (i in 1 until ps.size) { val a = ps[i - 1]; val b = ps[i]; g.globalAlpha = pa((1 - u) * .5); pLine(g, a[0], a[1], b[0], b[1], f.c, 6.0); g.globalAlpha = pa(1 - u); pLine(g, a[0], a[1], b[0], b[1], "#fff", 2.0) } }
+            'r' -> pRing(g, f.x, f.y, f.r * (.3 + .7 * sin(u * 1.57)), f.c, if (u < .5) 2 else 1)
+            'o' -> { val rr = if (f.k) f.r * (1 + u * .3) else f.r * (1 - u); g.globalAlpha = pa((if (f.k) 1 - u else u) * .5); pDisc(g, f.x, f.y, Math.max(2.0, rr), f.c) }
             'a' -> {
                 val ha = f.ha; val a0 = f.a - ha; val a1 = a0 + 2 * ha * Math.min(1.0, u * 3.2)
-                g.fillStyle = f.c; g.globalAlpha = (1 - u) * .8; g.beginPath(); g.arc(P.x, P.y, f.r, a0, a1); g.arc(P.x, P.y, f.r * (.55 + .25 * u), a1, a0, true); g.closePath(); g.fill()
-                g.strokeStyle = "#fff"; g.lineWidth = 3.0; g.globalAlpha = 1 - u; g.beginPath(); g.arc(P.x, P.y, f.r, a0, a1); g.stroke()
+                g.globalAlpha = pa((1 - u) * .8); pArc(g, P.x, P.y, f.r * (.55 + .25 * u), f.r, a0, a1, f.c); g.globalAlpha = pa(1 - u); pArc(g, P.x, P.y, f.r - 2, f.r + 2, a0, a1, "#fff")
             }
-            't' -> {
-                g.strokeStyle = "#ff4040"; g.globalAlpha = .12 + .5 * u; g.lineWidth = f.w * 2; g.line(f.x, f.y, f.x + cos(f.a) * f.len, f.y + sin(f.a) * f.len)
-                g.globalAlpha = .9; g.lineWidth = 2.0; g.strokeStyle = "#ffffff"; g.line(f.x, f.y, f.x + cos(f.a) * f.len, f.y + sin(f.a) * f.len)
-            }
-            'd' -> {
-                g.fillStyle = "#f33"; g.globalAlpha = .12 + .25 * u; g.circleFill(f.x, f.y, f.r)
-                g.strokeStyle = "#ff5050"; g.globalAlpha = 1.0; g.lineWidth = 3.0; g.circleStroke(f.x, f.y, f.r * u); g.circleStroke(f.x, f.y, f.r)
-            }
+            't' -> { val ex = f.x + cos(f.a) * f.len; val ey = f.y + sin(f.a) * f.len; g.globalAlpha = pa(.12 + .5 * u); pLine(g, f.x, f.y, ex, ey, "#ff4040", f.w * 2); g.globalAlpha = .9; pLine(g, f.x, f.y, ex, ey, "#ffffff", 2.0) }
+            'd' -> { g.globalAlpha = pa(.12 + .25 * u); pDisc(g, f.x, f.y, f.r, "#f33"); g.globalAlpha = 1.0; pRing(g, f.x, f.y, f.r * u, "#ff5050"); pRing(g, f.x, f.y, f.r, "#ff5050") }
             'p' -> {
-                val rr = 110 * (f.l / .35)
-                g.strokeStyle = "#a8f"; g.lineWidth = 3.0; g.circleStroke(f.x, f.y, rr); g.fillStyle = "#fff"
-                for (i in 0 until 6) { val an = i * 1.047 + u * 10; g.fillRect(f.x + cos(an) * rr * .7 - 2, f.y + sin(an) * rr * .7 - 2, 4.0, 4.0) }
-                g.fillStyle = "#a8f"; g.circleFill(f.x, f.y, 10 + u * 14)
+                val rr = 110 * (Math.ceil(f.l * 15) / 15 / .35); pRing(g, f.x, f.y, rr, "#a8f", 2); g.fillStyle = "#fff"
+                for (i in 0 until 6) { val an = i * 1.047 + u * 10; g.fillRect(px2(f.x + cos(an) * rr * .7) - 2, px2(f.y + sin(an) * rr * .7) - 2, 4.0, 4.0) }
+                g.globalAlpha = 1.0; pDisc(g, f.x, f.y, 10 + u * 14, "#a8f")
             }
             'G' -> {
-                val a0 = Math.min(1.0, f.l / .3); val rr = f.r * (1 - (S.t * 1.5) % 1.0)
-                g.strokeStyle = "#a8f"; g.lineWidth = 2.0; g.globalAlpha = .25 * a0; g.circleStroke(f.x, f.y, f.r); g.globalAlpha = .5 * a0; g.circleStroke(f.x, f.y, rr); g.globalAlpha = 1.0
+                val a0 = Math.min(1.0, f.l / .3); val rr = f.r * (1 - (Math.floor(S.t * 15) / 15 * 1.5) % 1.0)
+                g.globalAlpha = pa(.25 * a0); pRing(g, f.x, f.y, f.r, "#a8f"); g.globalAlpha = pa(.5 * a0); pRing(g, f.x, f.y, rr, "#a8f"); g.globalAlpha = 1.0
             }
         }
     }
-    g.lighter = false; g.roundJoin = false
+    g.lighter = false; g.roundJoin = false; g.globalAlpha = 1.0
+    drawPfx(g)
     for (f in S.fx) if (f.t == 'm') {
         val u = 1 - f.l / f.m
         val tx = if (u < .25 || rnd() < .2) scrT(f.txt, "#%@?&░", .25) else f.txt
@@ -727,10 +709,11 @@ fun draw(g: G) {
         g.fillStyle = "#ffffff"; g.fillText(tx, f.x, f.y - u * 20); g.textAlign = "left"
     }
     for (f in S.fx) if (f.t == 'n') {
-        val u = 1 - f.l / f.m
+        val u = fstep(f); val tx = f.vs ?: f.v.toString()
+        if (pxNum(tx)) { g.globalAlpha = if (f.l > .15) 1.0 else .5; pText(g, tx, f.x, px2(f.y - u * 30), if (f.cr) (if (u < .12) 4.0 else 3.0) else 2.0, if (f.cr) "#ffd24a" else "#ffffff"); continue }
         val fs = (if (f.cr) 21.0 else 13.0) * (if (u < .12) 1 + (.12 - u) * 6 else 1.0)
         g.globalAlpha = Math.min(1.0, f.l * 3); g.font(fs, true); g.lineWidth = 3.0; g.strokeStyle = "#000"
-        val tx = f.vs ?: f.v.toString(); g.strokeText(tx, f.x - 8, f.y - u * 30); g.fillStyle = if (f.cr) "#ffd24a" else "#fff"; g.fillText(tx, f.x - 8, f.y - u * 30)
+        g.strokeText(tx, f.x - 8, f.y - u * 30); g.fillStyle = if (f.cr) "#ffd24a" else "#fff"; g.fillText(tx, f.x - 8, f.y - u * 30)
     }
     g.globalAlpha = 1.0
     run {
