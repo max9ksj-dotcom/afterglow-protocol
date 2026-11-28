@@ -54,6 +54,13 @@ export const FX = {
   snow: { id: "ice/snowflake-burst", o: { palette: CYAN, count: 6 }, fps: 15, from: 0.25, max: 1.1, seed: 4 },
   implo: { id: "explosions/implosion", o: { palette: VIOLET }, fps: 15, max: 1.2, seed: 5 },
   hole: { id: "shadow/black-hole", o: { palette: VIOLET }, fps: 8, seed: 3 },
+  // 레일 광선(arcane-beam, 색 계열 3벌; 게임에서 정확한 각도로 돌려 길이만큼 늘림 — 광선 시작점 = 원점 +15, -24, 길이 168)
+  beam_v: { id: "arcane/arcane-beam", o: { palette: ["#1a0516", "#3d0a33", "#701560", "#b0228f", "#f53cd1", "#ff86e6", "#ffd2f6", "#ffffff"] }, fps: 20, max: 0.35, seed: 10 },
+  beam_c: { id: "arcane/arcane-beam", o: { palette: CYAN }, fps: 20, max: 0.35, seed: 10 },
+  beam_y: { id: "arcane/arcane-beam", o: { palette: GOLD }, fps: 20, max: 0.35, seed: 10 },
+  // 반응 지뢰(grenade): 땅에서 심지가 타는 장면(반복) + 터지는 장면
+  mine: { id: "explosions/grenade", o: { palette: AMB, body: ["#1a0e10", "#3a1c1c", "#6a2e26", "#a04a36", "#e07a54"] }, fps: 30, from: 1.5, max: 1.6, seed: 6, keep: true },
+  mboom: { id: "explosions/grenade", o: { palette: AMB, body: ["#1a0e10", "#3a1c1c", "#6a2e26", "#a04a36", "#e07a54"] }, fps: 15, from: 1.6, max: 2.6, seed: 6 },
   slash_c: { file: "pfx/slash_arc.mjs", o: { palette: ["#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#9ee8ff", "#e8f8ff", "#ffffff"], sparks: ["#e8f8ff", "#9ee8ff", "#62c8f4", "#3a8bd8"] }, fps: 20, max: 0.35, seed: 2, dirs: 16 },
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
@@ -111,8 +118,8 @@ async function bake(key, s) {
     if (i > 0) inst.update(1 / s.fps);
     clearFrame(fr); inst.draw(fr);
     const px = composite(fr, new Uint8ClampedArray(W * H * 4), null);
-    // 마지막 몇 프레임은 알파를 줄여 뚝 끊기지 않게(원본이 더 길게 사라지는 효과를 잘라 쓸 때)
-    const tail = n - i; if (tail <= 2 && meta.duration > (s.max ?? 99)) for (let j = 3; j < px.length; j += 4) px[j] = Math.round(px[j] * (tail === 2 ? 0.6 : 0.3));
+    // 마지막 몇 프레임은 알파를 줄여 뚝 끊기지 않게(원본이 더 길게 사라지는 효과를 잘라 쓸 때, keep이면 그대로 — 반복용)
+    const tail = n - i; if (!s.keep && tail <= 2 && meta.duration > (s.max ?? 99)) for (let j = 3; j < px.length; j += 4) px[j] = Math.round(px[j] * (tail === 2 ? 0.6 : 0.3));
     for (let j = 3; j < px.length; j += 4) if (px[j] < 24) px[j] = 0; // 거의 안 보이는 빛 번짐은 버림(도트 느낌, 용량)
     frames.push(px);
   }
