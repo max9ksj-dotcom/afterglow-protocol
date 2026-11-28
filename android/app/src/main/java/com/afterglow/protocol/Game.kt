@@ -37,7 +37,7 @@ class Pl {
     var x = 0.0; var y = 0.0; var hp = 100.0; var mh = 100.0; var mh0 = 100.0; var xp = 0.0; var lv = 1; var nx = 8.0; var inv = 0.0
     var fx = 1.0; var fy = 0.0; var at = 0.0; var dr = 1.0; var mvg = false; var slow = 0.0; var hpT = -1.0
 }
-class Wp(var l: Int, var t: Double)
+class Wp(var l: Int, var t: Double) { var q = 0.0 }
 class Prj(var x: Double, var y: Double, var a: Double, val d: Double, val tg: En?, var l: Double, val tn: Double, val cb: CB? = null, val ch: Boolean = false) {
     val tr = ArrayList<DoubleArray>()
 }
@@ -64,7 +64,7 @@ class Joy(val ox: Double, val oy: Double, var x: Double = 0.0, var y: Double = 0
 
 class St(val w0: String, @JvmField var T: Double) {
     var run = true; var t = 0.0; var sp = 1
-    val ws = LinkedHashMap<String, Wp>(); val ps = LinkedHashMap<String, Int>(); val rl = LinkedHashMap<String, Int>()
+    val ws = LinkedHashMap<String, Wp>(); val ps = LinkedHashMap<String, Int>(); val pq = LinkedHashMap<String, Double>(); val rl = LinkedHashMap<String, Int>()
     val en = ArrayList<En>(); val pr = ArrayList<Prj>(); val fx = ArrayList<Fx>(); val gm = ArrayList<Gem>(); val mn = ArrayList<Mine>()
     val q = ArrayList<Q>(); val ep = ArrayList<EP>(); val os = ArrayList<Os>(); val pt = ArrayList<Pt>(); val cp = ArrayList<Cap>(); var cpn = 0
     var sc = 0.0; var rc = 0.0; var rc2 = 0.0; var oct = 0.0; var shd = 0.0; var shcd = 0.0; var mvb = 0.0; var kc = 0; var ea = 0.0
@@ -89,14 +89,15 @@ var joy: Joy? = null
 var aimJ: Joy? = null
 const val SR = 52.0
 
-fun pl(k: String): Double = (S.ps[k] ?: 0).toDouble()
+// 실제 효과 값 = 레벨 + 등급 덤(pq). 관통·연쇄·회수는 정수로 내림
+fun pl(k: String): Double { val v = (S.ps[k] ?: 0) + (S.pq[k] ?: 0.0); return if (k == "pierce" || k == "chain" || k == "rec") Math.floor(v) else v }
 // 무기별 증강 표. 합체 무기는 재료 무기 둘 중 하나라도 해당되면 효과를 받는다
 val PDI = mapOf("over" to "dm", "acc" to "iv", "lens" to "ar", "pierce" to "bd", "prec" to "cr", "rec" to "hp", "mob" to "mv", "arm" to "am", "chain" to "ch", "aim" to "cd", "rld" to "iv", "dur" to "tm", "prj" to "ws", "rng" to "ar")
 val AGW = mapOf("rld" to listOf("pulse", "blade", "rail", "orbit", "arc", "frost", "grav", "mine"), "dur" to listOf("arc", "frost", "grav"), "prj" to listOf("pulse", "blade", "rail", "orbit", "frost", "mine"), "rng" to listOf("blade", "rail", "orbit", "frost", "grav", "mine"))
 fun wOk(k: String, p: String): Boolean { val W = AGW[p]!!; return k in W || WD[k]!!.req.any { it in W } }
-fun wa(k: String, p: String): Int { val l = S.ps[p] ?: 0; return if (l > 0 && wOk(k, p)) l else 0 }
-fun prjN(k: String): Int = (wa(k, "prj") + 1) / 2
-fun prjD(k: String): Double = .6 + .15 * (wa(k, "prj") / 2)
+fun wa(k: String, p: String): Double = if ((S.ps[p] ?: 0) > 0 && wOk(k, p)) pl(p) else 0.0
+fun prjN(k: String): Int = Math.ceil(wa(k, "prj") / 2).toInt()
+fun prjD(k: String): Double = .6 + .15 * Math.floor(wa(k, "prj") / 2)
 fun rlc(id: String): Int = Sn?.rl?.get(id) ?: 0
 
 fun relX(): RelX {
@@ -388,7 +389,7 @@ fun beam(a: Double, len: Double, w: Double, n: Int, d: Double, c: String, ex: Ha
 fun fire(k: String, w: Wp, rp: Rp? = null): Boolean {
     val m = stat(); val D = WD[k]!!
     val rw = wa(k, "rng"); m.ar *= 1 + .1 * rw; m.bw = 1 + .2 * rw
-    val ds = (1 + .2 * (w.l - 1)) * (if (D.fz && rlc("cata") > 0) 1.25 else 1.0) * (if (rp != null) prjD(k) else 1.0)
+    val ds = (1 + .2 * (w.l - 1 + w.q)) * (if (D.fz && rlc("cata") > 0) 1.25 else 1.0) * (if (rp != null) prjD(k) else 1.0)
     val ra = D.r * m.ar
     S.cc = D.c
     if (k == "orbit" || D.gd == "orbit") return true
@@ -887,7 +888,7 @@ fun upd(dt0: Double) {
             val a = S.oa + i * TAU / o.n; val x = P.x + cos(a) * r; val y = P.y + sin(a) * r
             S.en.each { e ->
                 if (!e.dead && e.oc <= S.t && hyp(e.x - x, e.y - y) < e.r + o.hr) {
-                    val dm = o.d * (1 + .2 * (o.w.l - 1))
+                    val dm = o.d * (1 + .2 * (o.w.l - 1 + o.w.q))
                     hit(e, dm, o.c); o.cb?.invoke(e, dm); e.oc = S.t + o.iv
                 }
             }
@@ -1159,7 +1160,7 @@ private fun enemyStep(e: En, dt: Double, m: Stat) {
 // ===== 레벨업 선택지 =====
 fun opts(mn: Int = 0): ArrayList<Opt> {
     val o = ArrayList<Opt>()
-    for ((k, w) in S.ws) { val D = WD[k]!!; if (w.l < 5) o.add(Opt(D.n + " Lv" + w.l + " → " + (w.l + 1), "피해 +20%", wk = k, tg = "무기 강화", tc = D.c, lv = w.l, mx = 5) { w.l++ }) }
+    for ((k, w) in S.ws) { val D = WD[k]!!; if (w.l < 5) { val r = lvG(mn); val m = BKM[r]; o.add(Opt("[" + RGN[r] + "] " + D.n + " Lv" + w.l + " → " + (w.l + 1), "피해 +" + Math.round(20 * m) + "%", wk = k, tg = "무기 강화", tc = RGC[r], lv = w.l, mx = 5) { w.l++; w.q += m - 1 }) } }
     val need = Math.max(3.0, 5 - chm("fl") - rlc("cata"))
     for ((k, D) in WD) {
         if (D.fz && !S.ws.containsKey(k) && D.req.all { r -> (S.ws[r]?.l ?: 0) >= need }) {
@@ -1179,7 +1180,8 @@ fun opts(mn: Int = 0): ArrayList<Opt> {
         if (l == 0 && np >= 4 + tb("ps")) continue
         if (AGW.containsKey(k) && S.ws.keys.none { wOk(it, k) }) continue
         val ag = AGW.containsKey(k)
-        o.add(Opt(D.n + " Lv" + l + " → " + (l + 1), D.t, ic = PDI[k] ?: "dm", tg = if (ag) "증강" else "능력", tc = if (ag) "#c77dff" else "#5fd8ff", lv = l, mx = D.mx) { S.ps[k] = l + 1 })
+        val r = lvG(mn); val m = BKM[r]
+        o.add(Opt("[" + RGN[r] + "] " + D.n + " Lv" + l + " → " + (l + 1), gTx(D.t, m), ic = PDI[k] ?: "dm", tg = if (ag) "증강" else "능력", tc = RGC[r], lv = l, mx = D.mx) { S.ps[k] = l + 1; S.pq[k] = (S.pq[k] ?: 0.0) + m - 1 })
     }
     o.addAll(bkOpts(mn))
     return o

@@ -109,7 +109,7 @@ function stun(e){if(e.boss||e.sti>S.t)return;const d=.3+.12*pl('dur');e.stn=Math
 function chainFrom(t,d,n){const vs=[t];let c=t;while(vs.length<=n){const nx=near(c.x,c.y,130,vs);if(!nx)break;bolt(c.x,c.y,nx.x,nx.y,'#ff6');hit(nx,d,'#ff6');stun(nx);vs.push(nx);c=nx}}
 const PD={over:['과충전',5,'피해 +6%'],acc:['가속 회로',4,'공격 주기 -5%'],lens:['확장 렌즈',4,'범위·사거리 +7%'],pierce:['관통 조율',3,'레일 관통 +1 (합체 포함)'],prec:['정밀 연산',4,'치명타 +4%p'],rec:['잔광 회수',3,'처치 시 체력 회복(1초 쿨)'],mob:['기동 보정',4,'이동 속도 +5%'],arm:['반응 장갑',3,'받는 피해 -8%'],chain:['연쇄 도체',3,'코일 연쇄 +1 (합체 포함)'],aim:['조준 보정',3,'유도 회전 + (합체 포함)'],rld:['재장전 회로',5,'공격 주기 -6% (펄스·칼날·레일·궤도·코일·서리·중력·지뢰, 합체 포함)'],dur:['지속 증폭',5,'코일 스턴 +0.12초, 서리 감속 +0.5초, 중력장 +0.4초 (합체 포함)'],prj:['투사체 증식',5,'추가 공격 Lv1·3·5에 +1회, 추가 공격 피해 60%→75%(Lv2)→90%(Lv4) (펄스·칼날·레일·궤도·서리·지뢰, 합체 포함)'],rng:['범위 증폭',5,'범위 +10% (칼날·레일·궤도·서리·중력·지뢰, 합체 포함)']};
 let S=null,P,keys={},joy=null,last=0;
-const pl=k=>S.ps[k]||0;
+const plv=k=>S.ps[k]||0,PIN={pierce:1,chain:1,rec:1},pl=k=>{const v=plv(k)+((S.pq&&S.pq[k])||0);return PIN[k]?Math.floor(v):v};
 // 무기별 증강 표. 합체 무기는 재료 무기 둘 중 하나라도 해당되면 효과를 받는다
 const PDI={over:'dm',acc:'iv',lens:'ar',pierce:'bd',prec:'cr',rec:'hp',mob:'mv',arm:'am',chain:'ch',aim:'cd',rld:'iv',dur:'tm',prj:'ws',rng:'ar'};
 const AGW={rld:['pulse','blade','rail','orbit','arc','frost','grav','mine'],dur:['arc','frost','grav'],prj:['pulse','blade','rail','orbit','frost','mine'],rng:['blade','rail','orbit','frost','grav','mine']},wOk=(k,p)=>AGW[p].includes(k)||(WD[k].req||[]).some(r=>AGW[p].includes(r)),wa=(k,p)=>pl(p)&&wOk(k,p)?pl(p):0,prjN=k=>Math.ceil(wa(k,'prj')/2),prjD=k=>.6+.15*Math.floor(wa(k,'prj')/2);
@@ -359,7 +359,7 @@ function upg(){document.body.classList.remove('ing');$('ov').className='';
  $('ov').innerHTML='<div class="box"><h2>강화</h2><p style="color:var(--amb)">보유 특성 포인트 '+SV.p+'</p><div class="col"><button class="b" onclick="tree()"><b>스킬트리</b><small>노드를 찍어 영구 강화'+(Object.keys(WD).some(k=>!UW(k))?' · 잠긴 무기 해금 가능':'')+'</small></button><button class="b" onclick="invest()"><b>능력치 투자</b><small>능력치 10종을 레벨 단위로 영구 강화 (레벨업 강화·유물과 별개)</small></button><button class="b" onclick="relicCodex()"><b>유물 도감</b><small>엘리트 처치 보상으로 한 판 동안 얻는 특수 효과 15종</small></button><button class="b" onclick="menu()"><b>← 메인 메뉴</b></button></div></div>'}
 function start(w){MENU=0;document.body.classList.add('ing');tbLab();
  P={x:0,y:0,hp:100+tb('hp')+chm('hp')+up('hp'),mh:100+tb('hp')+chm('hp')+up('hp'),xp:0,lv:1,nx:8,inv:0,fx:1,fy:0,at:0,dr:1,mvg:0};
- S={run:1,cp:[],wo:[],gd:0,chn:0,wst:0,bks:{},bkv:{},t:0,sp:1,ws:{[w]:{l:1,t:.2,ev:0}},ps:{},en:[],pr:[],fx:[],gm:[],mn:[],q:[],sc:0,rc:0,rc2:0,rl:Object.assign({},SV.rk||{}),oct:0,shd:0,shcd:0,mvb:0,kc:0,ea:0,rpend:0,rco:null,elt:50,xl:0,kills:0,boss:0,msg:'',mt:0,oa:0,sh:0,ep:[],lt:-9,lw:null,la:0,bt:0,bn:null,pg:1,gl:0,tf:0,os:[],pull:null,hb:null,ck:null,k0:0,pr0:0,nu:[],gb:0,cb:0,ct:0,rn:0,nk:0,pz:0,ended:0,w0:w,cin:0,dc:0,pt:[],hs:0,vg:0,rv:tb('rv'),rr:tb('rr'),sl:tb('sl'),T:300+tb('tm'),cc:'#fff'};
+ S={run:1,cp:[],wo:[],gd:0,chn:0,wst:0,bks:{},bkv:{},t:0,sp:1,ws:{[w]:{l:1,t:.2,ev:0}},ps:{},pq:{},en:[],pr:[],fx:[],gm:[],mn:[],q:[],sc:0,rc:0,rc2:0,rl:Object.assign({},SV.rk||{}),oct:0,shd:0,shcd:0,mvb:0,kc:0,ea:0,rpend:0,rco:null,elt:50,xl:0,kills:0,boss:0,msg:'',mt:0,oa:0,sh:0,ep:[],lt:-9,lw:null,la:0,bt:0,bn:null,pg:1,gl:0,tf:0,os:[],pull:null,hb:null,ck:null,k0:0,pr0:0,nu:[],gb:0,cb:0,ct:0,rn:0,nk:0,pz:0,ended:0,w0:w,cin:0,dc:0,pt:[],hs:0,vg:0,rv:tb('rv'),rr:tb('rr'),sl:tb('sl'),T:300+tb('tm'),cc:'#fff'};
  P.mh0=P.mh;S.oc=XS().oc;bgmSet('game');spLab();$('ov').className='h';if(S.sl>0){S.sl--;P.lv++;lvup()}}
 function near(x,y,r,ex){let b=null,bd=1e9;for(const e of S.en){if(e.dead||e.inv||(ex&&ex.includes(e)))continue;const d=Math.hypot(e.x-x,e.y-y)-e.r;if(d<=r&&d<bd){bd=d;b=e}}return b}
 let FX=2,AC,MGN;const VOLS=[0,.35,.6];const FA=()=>[0,.5,1,1.6][FX];
@@ -401,7 +401,7 @@ function Ln(a,b,c,d){g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()}
 function beam(a,len,w,n,d,c,ex,ox,oy,cb){ox=ox??P.x;oy=oy??P.y;const hs=[];for(const e of S.en){if(e.dead||(ex&&ex.has(e)))continue;const dx=e.x-ox,dy=e.y-oy,pr=dx*Math.cos(a)+dy*Math.sin(a),pp=Math.abs(-dx*Math.sin(a)+dy*Math.cos(a));if(pr>0&&pr<len+e.r&&pp<e.r+w)hs.push([pr,e])}
  hs.sort((p,q)=>p[0]-q[0]);hs.slice(0,n).forEach((h,i)=>{const dm=d*Math.max(.4,Math.pow(.75,i));hit(h[1],dm);cb&&cb(h[1],dm);ex&&ex.add(h[1])});ln(ox,oy,ox+Math.cos(a)*len,oy+Math.sin(a)*len,c,w+4,.3)}
 function fire(k,w,rp){
- const m=stat(),D=WD[k],rw=wa(k,'rng');m.ar*=1+.1*rw;m.bw=1+.2*rw;const ds=(1+.2*(w.l-1))*((D.fz&&rlc('cata'))?1.25:1)*(rp?prjD(k):1),ra=D.r*m.ar;S.cc=D.c;
+ const m=stat(),D=WD[k],rw=wa(k,'rng');m.ar*=1+.1*rw;m.bw=1+.2*rw;const ds=(1+.2*(w.l-1+(w.q||0)))*((D.fz&&rlc('cata'))?1.25:1)*(rp?prjD(k):1),ra=D.r*m.ar;S.cc=D.c;
  if(k=='orbit'||WD[k].gd=='orbit')return true;
  const auto=tb('aa')>0,aa0=auto?0:aimAngle();let t=rp?(rp.x[0].dead?near(P.x,P.y,ra):rp.x[0]):auto?near(P.x,P.y,ra):nearCone(ra,aa0,.7);if(!t)return false;
  let a=auto?Math.atan2(t.y-P.y,t.x-P.x):aa0;if(rp){const o=near(P.x,P.y,ra,rp.x);if(o){rp.x.push(o);t=o;a=Math.atan2(t.y-P.y,t.x-P.x)}else a=Math.atan2(t.y-P.y,t.x-P.x)+rp.o}S.la=a;S.lw=k;S.lt=S.t;
@@ -490,7 +490,7 @@ function upd(dt){
  for(const k in S.ws){const w=S.ws[k];if(k=='orbit')continue;w.t-=dt;if(w.t<=0){w.t=fire(k,w)?Math.max(.15,WD[k].i*m.iv*(1-.06*wa(k,'rld'))):.1}}
  {const o=OB();if(o){S.oct=(S.oct||0)+dt;S.oa+=3.4*dt;const r=o.r*m.ar,ov=oVis();
   for(let i=0;ov&&i<o.n;i++){const a=S.oa+i*6.283/o.n,x=P.x+Math.cos(a)*r,y=P.y+Math.sin(a)*r;
-   for(const e of S.en)if(!e.dead&&e.oc<=S.t&&Math.hypot(e.x-x,e.y-y)<e.r+o.hr){{const dm=o.d*(1+.2*(o.w.l-1));hit(e,dm,o.c);o.cb&&o.cb(e,dm);e.oc=S.t+o.iv}}
+   for(const e of S.en)if(!e.dead&&e.oc<=S.t&&Math.hypot(e.x-x,e.y-y)<e.r+o.hr){{const dm=o.d*(1+.2*(o.w.l-1+(o.w.q||0)));hit(e,dm,o.c);o.cb&&o.cb(e,dm);e.oc=S.t+o.iv}}
    for(const q of S.ep)if(q.l>0&&Math.hypot(q.x-x,q.y-y)<o.hr){q.l=0;burst(q.x,q.y,6,o.c,160,.25,3);snd(500,.05,'square',.03)}}}}
  for(const e of S.en){if(e.dead)continue;
   if(e.mk>0){e.mk-=dt;if(e.mk<=0){hit(e,e.md,'#9ef');e.sl=1.2+.5*pl('dur');burst(e.x,e.y,14,'#cff',300,.5,4);burst(e.x,e.y,6,'#fff',200,.4,3);S.fx.push({t:'r',x:e.x,y:e.y,r:e.r*3,c:'#9ef',l:.3,m:.3});snd(1300,.12,'triangle',.05)}}
@@ -547,11 +547,11 @@ function upd(dt){
  S.sh*=Math.pow(.01,dt);S.vg=Math.max(0,S.vg-dt*1.6);const dr=Math.pow(.04,dt);for(const p of S.pt){p.l-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=dr;p.vy*=dr}S.pt=S.pt.filter(p=>p.l>0)}
 function opts(mn){const o=[];
  for(const k in S.ws){const w=S.ws[k],D=WD[k];
-  if(w.l<5)o.push({a:D.n+' Lv'+w.l+' → '+(w.l+1),b:'피해 +20%',wk:k,tg:'무기 강화',tc:D.c,lv:w.l,mx:5,f:()=>w.l++})}
+  if(w.l<5){const r=lvG(mn),m=BKM[r];o.push({a:'['+RG.n[r]+'] '+D.n+' Lv'+w.l+' → '+(w.l+1),b:'피해 +'+Math.round(20*m)+'%',wk:k,tg:'무기 강화',tc:RG.c[r],lv:w.l,mx:5,f:()=>{w.l++;w.q=(w.q||0)+m-1}})}}
  for(const k in WD){const D=WD[k];if(D.fz&&!S.ws[k]&&D.req.every(r=>S.ws[r]&&S.ws[r].l>=Math.max(3,5-chm('fl')-rlc('cata'))))o.push({ev:1,a:'★ 합체: '+D.req.map(r=>WD[r].n).join(' + ')+' → '+D.n,b:D.t,wk:k,tg:'합체',tc:'#ffb347',f:()=>{SV.st.f++;sv();D.req.forEach(r=>delete S.ws[r]);S.ws[k]={l:1,t:0,ev:0};S.fx.push({t:'r',x:P.x,y:P.y,r:180,c:D.c,l:.5,m:.5});burst(P.x,P.y,40,D.c,420,.8,4);shake(10);snd(200,.5,'sawtooth',.1)}})}
  if(Object.keys(S.ws).length<4+tb('ws'))for(const k in WD)if(!S.ws[k]&&UW(k))o.push({a:'새 무기: '+WD[k].n,b:WD[k].t,wk:k,tg:'새 무기',tc:'#8f8',f:()=>{S.ws[k]={l:1,t:.2,ev:0}}});
  const np=Object.keys(S.ps).length;
- for(const k in PD){const l=pl(k);if(l>=PD[k][1])continue;if(l==0&&np>=4+tb('ps'))continue;if(AGW[k]&&!Object.keys(S.ws).some(q=>wOk(q,k)))continue;o.push({a:PD[k][0]+' Lv'+l+' → '+(l+1),b:PD[k][2],ic:PDI[k]||'dm',tg:AGW[k]?'증강':'능력',tc:AGW[k]?'#c77dff':'#5fd8ff',lv:l,mx:PD[k][1],f:()=>S.ps[k]=l+1})}
+ for(const k in PD){const l=plv(k);if(l>=PD[k][1])continue;if(l==0&&np>=4+tb('ps'))continue;if(AGW[k]&&!Object.keys(S.ws).some(q=>wOk(q,k)))continue;const r=lvG(mn),m=BKM[r];o.push({a:'['+RG.n[r]+'] '+PD[k][0]+' Lv'+l+' → '+(l+1),b:gTx(PD[k][2],m),ic:PDI[k]||'dm',tg:AGW[k]?'증강':'능력',tc:RG.c[r],lv:l,mx:PD[k][1],f:()=>{S.ps[k]=l+1;if(!S.pq)S.pq={};S.pq[k]=(S.pq[k]||0)+m-1}})}
  o.push(...bkOpts(mn));
  return o}
 // 레벨업 카드: 왼쪽 그림(무기 도트 또는 능력 아이콘) + 종류 표시 + 레벨 눈금. 숫자 키 1~9로도 고를 수 있다
@@ -852,6 +852,10 @@ arr:['oo.....','ofoo...','offfoo.','offfffo','offfoo.','ofoo...','oo.....'],
 shi:['..oo..','.oCVo.','.oCCo.','..oo..','.oHho.','.oHgo.','.oHgo.','oHHhgo','oooooo']};
 const WSC={};function wos(k,v){const id=k+(v||'');if(!WSC[id]){const p=Object.assign({},WOP,v=='d'?{C:'#3f8fb0',V:'#5fd8ff',c:'#2c335c',e:'#2c5a3a',E:'#4a7a5a',r:'#5a1a1a',R:'#7a3a3a'}:v=='g'?{f:'#5dff8a'}:v=='r'?{f:'#ff3b3b'}:v=='b'?{c:'#e0faff',C:'#e0faff',V:'#ffffff'}:v=='y'?{f:'#ffd24a'}:{});WSC[id]=mkS(WOS[k],p)}return WSC[id]}
 const bv=k=>(S&&S.bkv&&S.bkv[k])||0,chCost=()=>Math.round(CHC*Math.pow(CHG,S.chn||0));
+// 레벨업 카드 등급(무기 강화·능력·증강). 행운 1단계 = 행운의 책 일반 1렙(0.15). 일반 80-5s, 희귀 20+5s(50에서 꺾여 -2씩), 영웅은 3단계부터 +2씩, 전설은 6단계부터 +1씩
+const LGS=.15,LGH=3,LGL=6;function lvGW(){const s=Math.floor(bv('lk')/LGS+1e-6);return[Math.max(0,80-5*s),s<=6?20+5*s:Math.max(0,50-2*(s-6)),s<LGH?0:2*(s-LGH+1),s<LGL?0:s-LGL+1]}
+function lvG(mn){mn=mn||0;const w=lvGW();let t=0;for(let i=mn;i<4;i++)t+=w[i];if(t<=0)return mn;let x=Math.random()*t;for(let i=mn;i<4;i++){x-=w[i];if(x<0)return i}return 3}
+function gTx(s,m){return m==1?s:s.replace(/([+-])(\d+(?:\.\d+)?)/g,(_,g,v)=>g+Math.round(v*m*100)/100)}
 function rar(mn){mn=mn||0;const L=bv('lk'),w=[50,30*(1+L),15*(1+1.5*L),5*(1+2*L)];let t=0;for(let i=mn;i<4;i++)t+=w[i];let x=Math.random()*t;for(let i=mn;i<4;i++){x-=w[i];if(x<=0)return i}return 3}
 function bkFmt(k,v){return BK[k][1]+' +'+(k=='hp'?Math.round(v):Math.round(v*1000)/10+(k=='cr'?'%p':'%'))}
 function bkAdd(k,v){if(!S.bkv)S.bkv={};if(k=='hp'){v=Math.round(v);P.mh+=v;P.hp+=v}S.bkv[k]=(S.bkv[k]||0)+v}

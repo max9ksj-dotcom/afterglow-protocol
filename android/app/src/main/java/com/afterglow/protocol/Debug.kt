@@ -89,7 +89,7 @@ private fun fuseRun() {
         fun far(k: String, v: Int): Boolean { line(); set(emptyMap()); val d = WD[k]!!.r * stat().ar + 30; s.en.clear(); set(mapOf("rng" to v)); spawn("tank", P.x + d, P.y)!!.also { it.hp = 1e9; it.mh = 1e9 }; return fire(k, Wp(1, 99.0)) }
         fun stn(v: Int): Double { val l = line(); set(mapOf("dur" to v)); fire("arc", Wp(1, 99.0)); return l[0].stn }
         fun orb(p: Map<String, Int>): String { line(); set(p); s.ws["orbit"] = Wp(1, 0.0); val o = OB()!!; return "" + o.n + "/" + o.r + "/" + o.iv }
-        fun offer(k: String): String { line(); s.ps.clear(); s.ws[k] = Wp(1, 0.0); return AGW.keys.filter { p -> opts().any { it.a.startsWith(PD[p]!!.n) } }.joinToString(",") }
+        fun offer(k: String): String { line(); s.ps.clear(); s.ws[k] = Wp(1, 0.0); return AGW.keys.filter { p -> opts().any { it.a.substringAfter("] ").startsWith(PD[p]!!.n) } }.joinToString(",") }
         android.util.Log.i("AGFUSE", "reload rail " + cyc("rail", emptyMap()) + "->" + cyc("rail", mapOf("rld" to 3)) + " grav " + cyc("grav", emptyMap()) + "->" + cyc("grav", mapOf("rld" to 3)))
         android.util.Log.i("AGFUSE", "prj frost " + frost(0) + "->" + frost(2) + " range rail " + far("rail", 0) + "->" + far("rail", 3) + " pulse " + far("pulse", 3) + " stun " + stn(0) + "->" + stn(3))
         val bs = spawn("boss", P.x + 50, P.y)!!; stun(bs)
