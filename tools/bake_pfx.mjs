@@ -43,6 +43,9 @@ export const FX = {
   emp: { id: "scifi/emp-blast", o: { palette: CYAN }, fps: 15, from: 0.45, max: 1.2, seed: 4 },
   heal: { id: "holy/heal-aoe", o: { palette: HEAL, reach: 70 }, fps: 15, from: 0.3, max: 1.2, seed: 6 },
   collect: { id: "pickups/collect-burst", o: { palette: GOLD }, fps: 15, max: 0.8, seed: 3 },
+  // 칼날 베기(위에서 본 부채꼴, tools/pfx/slash_arc.mjs): 16방향으로 돌려 굽는다. 따뜻한 색 무기는 slash, 차가운 색·흰색은 slash_c
+  slash: { file: "pfx/slash_arc.mjs", o: { palette: ["#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffd24a", "#fff2b0", "#ffffff"] }, fps: 20, max: 0.35, seed: 2, dirs: 16 },
+  slash_c: { file: "pfx/slash_arc.mjs", o: { palette: ["#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#9ee8ff", "#e8f8ff", "#ffffff"], sparks: ["#e8f8ff", "#9ee8ff", "#62c8f4", "#3a8bd8"] }, fps: 20, max: 0.35, seed: 2, dirs: 16 },
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
 
@@ -87,12 +90,14 @@ function png(w, h, rgba) {
 }
 
 async function bake(key, s) {
-  const mod = await import(pathToFileURL(join(ROOT, "src/fx", s.id + ".js")).href);
-  const meta = mod.meta, [W, H] = meta.size, [OX, OY] = meta.origin;
+  const mod = s.file ? (await import(pathToFileURL(join(import.meta.dirname, s.file)).href)).make(core) : await import(pathToFileURL(join(ROOT, "src/fx", s.id + ".js")).href);
+  const meta = mod.meta, [W, H] = meta.size, [OX, OY] = meta.origin, dirs = s.dirs ?? 1;
   const t0 = s.from ?? 0, n = Math.max(1, Math.round((Math.min(meta.duration, s.max ?? meta.duration) - t0) * s.fps));
-  const fr = createFrame(W, H), inst = createFx(mod, { x: OX, y: OY, seed: s.seed, ...s.o });
+  const fr = createFrame(W, H), frames = [];
+  // dirs > 1: 방향마다(0 = 오른쪽, 시계 방향) angle을 돌려 같은 길이로 굽고 차례로 이어 붙인다 → 게임은 방향 번호 × n + 프레임
+  for (let dk = 0; dk < dirs; dk++) {
+  const inst = createFx(mod, { x: OX, y: OY, seed: s.seed, ...s.o, ...(dirs > 1 ? { angle: (dk / dirs) * Math.PI * 2 } : {}) });
   if (t0 > 0) inst.update(t0);
-  const frames = [];
   for (let i = 0; i < n; i++) {
     if (i > 0) inst.update(1 / s.fps);
     clearFrame(fr); inst.draw(fr);
@@ -102,25 +107,27 @@ async function bake(key, s) {
     for (let j = 3; j < px.length; j += 4) if (px[j] < 24) px[j] = 0; // 거의 안 보이는 빛 번짐은 버림(도트 느낌, 용량)
     frames.push(px);
   }
+  }
+  const N = frames.length;
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (const px of frames) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) throw new Error(key + ": 빈 효과");
-  const w = x1 - x0 + 1, h = y1 - y0 + 1, c = Math.min(n, Math.max(1, Math.ceil(Math.sqrt(n * h / w)))), r = Math.ceil(n / c);
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, c = Math.min(N, Math.max(1, Math.ceil(Math.sqrt(N * h / w)))), r = Math.ceil(N / c);
   const crop = frames.map((px) => { const o = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) o.set(px.subarray(((y + y0) * W + x0) * 4, ((y + y0) * W + x1 + 1) * 4), y * w * 4); return o; });
   const q = quantize(crop, w, h), sheet = new Uint8Array(w * c * h * r);
   q.out.forEach((ix, i) => { const cx = (i % c) * w, cy = Math.floor(i / c) * h; for (let y = 0; y < h; y++) sheet.set(ix.subarray(y * w, y * w + w), (cy + y) * w * c + cx); });
   const data = pngIdx(w * c, h * r, sheet, q.plte, q.trns);
   if (PREVIEW) {
     mkdirSync(PREVIEW, { recursive: true });
-    const strip = new Uint8ClampedArray(w * n * h * 4); // 확인용: 어두운 배경 위 가로 띠
-    q.out.forEach((ix, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ix[y * w + x], b = (y * w * n + i * w + x) * 4, al = q.trns[v] / 255, cl = q.plte[v]; strip[b] = 13 + (cl[0] - 13) * al; strip[b + 1] = 16 + (cl[1] - 16) * al; strip[b + 2] = 32 + (cl[2] - 32) * al; strip[b + 3] = 255; } });
-    writeFileSync(join(PREVIEW, key + ".png"), png(w * n, h, strip));
+    const strip = new Uint8ClampedArray(w * N * h * 4); // 확인용: 어두운 배경 위 가로 띠
+    q.out.forEach((ix, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ix[y * w + x], b = (y * w * N + i * w + x) * 4, al = q.trns[v] / 255, cl = q.plte[v]; strip[b] = 13 + (cl[0] - 13) * al; strip[b + 1] = 16 + (cl[1] - 16) * al; strip[b + 2] = 32 + (cl[2] - 32) * al; strip[b + 3] = 255; } });
+    writeFileSync(join(PREVIEW, key + ".png"), png(w * N, h, strip));
   }
-  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, d: data.toString("base64") };
+  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), d: data.toString("base64") };
 }
 
 const out = {};
-for (const [k, s] of Object.entries(FX)) { out[k] = await bake(k, s); console.log(k.padEnd(10), s.id.padEnd(28), out[k].w + "x" + out[k].h, out[k].n + "f", (out[k].d.length / 1024).toFixed(1) + "KB"); }
+for (const [k, s] of Object.entries(FX)) { out[k] = await bake(k, s); console.log(k.padEnd(10), (s.id ?? s.file).padEnd(28), out[k].w + "x" + out[k].h, out[k].n + "f", (out[k].d.length / 1024).toFixed(1) + "KB"); }
 const total = Object.values(out).reduce((a, v) => a + v.d.length, 0);
 console.log("합계", (total / 1024).toFixed(0) + "KB");
 if (!PREVIEW) {
