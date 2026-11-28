@@ -40,14 +40,28 @@ fun pfxUpd(dt: Double) {
     for (p in s.px) p.t += dt
     s.px.removeAll { val D = PFXD[it.k]; D == null || it.t * D.fps >= D.n }
 }
-fun drawPfx(g: G) {
-    for (p in S.px) {
-        val D = PFXD[p.k] ?: continue
-        val i = p.d * D.n + Math.min(D.n - 1, Math.floor(p.t * D.fps).toInt()); val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
-        g.save(); g.translate(px2(if (p.fp) P.x else p.x), px2(if (p.fp) P.y else p.y)); g.scale(p.f * p.s, p.s)
-        g.drawImage(D.s, sx.toDouble(), sy.toDouble(), D.w.toDouble(), D.h.toDouble(), -D.ox.toDouble(), -D.oy.toDouble(), D.w.toDouble(), D.h.toDouble()); g.restore()
-    }
+/** 효과 k의 t초 장면을 (x,y)에 그린다(lp면 반복). 항상 보통 합성, 2px 격자 (웹판 pfxDraw) */
+fun pfxDraw(g: G, k: String, x: Double, y: Double, sc: Double, fl: Boolean, dk: Int, t: Double, lp: Boolean): Boolean {
+    val D = PFXD[k] ?: return false
+    var i = Math.floor(t * D.fps).toInt()
+    i = (if (lp) ((i % D.n) + D.n) % D.n else Math.min(D.n - 1, i)) + dk * D.n
+    val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
+    g.save(); g.lighter = false; g.translate(px2(x), px2(y)); g.scale((if (fl) -1.0 else 1.0) * sc, sc)
+    g.drawImage(D.s, sx.toDouble(), sy.toDouble(), D.w.toDouble(), D.h.toDouble(), -D.ox.toDouble(), -D.oy.toDouble(), D.w.toDouble(), D.h.toDouble()); g.restore()
+    return true
 }
+fun drawPfx(g: G) { for (p in S.px) pfxDraw(g, p.k, if (p.fp) P.x else p.x, if (p.fp) P.y else p.y, p.s, p.f < 0, p.d, p.t, false) }
+/** 각도 → 16방향 번호 */
+fun pDir(a: Double) = ((Math.round(a / (Math.PI / 8)) % 16 + 16) % 16).toInt()
+/** 색 → 계열: y 따뜻한, g 초록, c 차가운, v 보라 (웹판 pHue) */
+fun pHue(c: String): Char {
+    val h = c.removePrefix("#")
+    val f = if (h.length == 3) h.map { ("" + it + it).toInt(16) } else listOf(0, 2, 4).map { h.substring(it, it + 2).toInt(16) }
+    val r = f[0]; val gg = f[1]; val b = f[2]
+    return if (gg > r + 20 && gg > b) 'g' else if (r > gg + 20 && b > gg + 20) 'v' else if (r > b + 20) 'y' else 'c'
+}
+/** 서리 표식: 맞은 적 자리에 눈송이 터짐(같은 적은 0.35초에 한 번) */
+fun pSnow(e: En) { if (e.dead || e.pfs > S.t) return; e.pfs = S.t + .35; pfx("snow", e.x, e.y + 51) }
 
 // ===== 도트 이펙트 그리기 도구 (웹판과 같음): 선·원·조각을 2px 격자에, 시간은 초당 15장 계단, 투명도는 단계로 =====
 const val PXS = 2.0

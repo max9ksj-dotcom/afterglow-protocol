@@ -649,11 +649,14 @@ fun draw(g: G) {
     g.lighter = true
     OB()?.let { o ->
         if (oVis() && !(oPh() > OON - .6 && odd(S.oct * 12))) {
-            val r = o.r * stat().ar
-            for (i in 0 until o.n) for (j in 0 until 5) {
-                val a = S.oa - j * .1 + i * TAU / o.n; val z = o.sz - j * 1.6
-                g.globalAlpha = 1 - j * .2; g.fillStyle = if (j != 0) o.c else "#ffffff"
-                g.fillRect(P.x + cos(a) * r - z / 2, P.y + sin(a) * r - z / 2, z, z)
+            val r = o.r * stat().ar; val sk = "shard_" + pHue(o.c); val sp = FX >= 1 && PFXD.containsKey(sk)
+            for (i in 0 until o.n) {
+                for (j in (if (sp) 1 else 0) until 5) {
+                    val a = S.oa - j * .1 + i * TAU / o.n; val z = Math.max(2.0, Math.round((o.sz - j * 1.6) * (if (sp) .5 else 1.0) / 2) * 2.0)
+                    g.globalAlpha = pa(1 - j * .2); g.fillStyle = if (j != 0) o.c else "#ffffff"
+                    g.fillRect(px2(P.x + cos(a) * r - z / 2), px2(P.y + sin(a) * r - z / 2), z, z)
+                }
+                if (sp) { val a = S.oa + i * TAU / o.n; g.globalAlpha = 1.0; pfxDraw(g, sk, P.x + cos(a) * r, P.y + sin(a) * r + 26, 1.0, false, 0, S.t + i * .37, true); g.lighter = true }
             }
         }
     }
@@ -665,6 +668,7 @@ fun draw(g: G) {
         g.drawImage(if (odd(S.dc * 14)) s.w else s.n, -w / 2, -sh, w, sh); g.restore(); g.globalAlpha = 1.0
     }
     for (p in S.pr) {
+        if (FX >= 1 && pfxDraw(g, "shot", p.x, p.y, 1.0, false, pDir(p.a), S.t + p.d * .01, true)) continue
         g.strokeStyle = "#6cf"; g.lineWidth = 4.0
         for (i in 1 until p.tr.size) { g.globalAlpha = i.toDouble() / p.tr.size * .6; g.line(p.tr[i - 1][0], p.tr[i - 1][1], p.tr[i][0], p.tr[i][1]) }
         g.globalAlpha = 1.0; g.fillStyle = "#fff"; g.fillRect(p.x - 3, p.y - 3, 6.0, 6.0)
@@ -694,6 +698,7 @@ fun draw(g: G) {
             }
             'G' -> {
                 val a0 = Math.min(1.0, f.l / .3); val rr = f.r * (1 - (Math.floor(S.t * 15) / 15 * 1.5) % 1.0)
+                if (FX >= 1) { g.globalAlpha = pa(a0); val hs = Math.max(1.0, Math.round(f.r / 110).toDouble()); pfxDraw(g, "hole", f.x, f.y + 76 * hs, hs, false, 0, S.t, true) }
                 g.globalAlpha = pa(.25 * a0); pRing(g, f.x, f.y, f.r, "#a8f"); g.globalAlpha = pa(.5 * a0); pRing(g, f.x, f.y, rr, "#a8f"); g.globalAlpha = 1.0
             }
         }

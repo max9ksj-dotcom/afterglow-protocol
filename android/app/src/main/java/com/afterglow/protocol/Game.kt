@@ -31,7 +31,7 @@ class En(val k: String) {
     var tl = 0.0; var dx = 0.0; var dy = 0.0; var tr: Double? = null; var rg = false; var na = 0; var lp: String? = null; var sm = 0.0
     var php: Int? = null; var dmf = 1.0; var sm2 = 0.0; var tp: Double? = null; var cast = 0; var cw: String? = null
     var wl: List<String>? = null; var cid: String? = null; var rd: String? = null; var dcv = 12.0; var ax: Int? = null
-    var hid = false; var pft = 0.0; var en: String? = null; var ec = 0.0; var sh = 0.0; var pst = 0; var cc = 0; var ds = false; var bag = ArrayList<String>(); var bgr = false
+    var hid = false; var pft = 0.0; var pfs = 0.0; var en: String? = null; var ec = 0.0; var sh = 0.0; var pst = 0; var cc = 0; var ds = false; var bag = ArrayList<String>(); var bgr = false
 }
 class Pl {
     var x = 0.0; var y = 0.0; var hp = 100.0; var mh = 100.0; var mh0 = 100.0; var xp = 0.0; var lv = 1; var nx = 8.0; var inv = 0.0
@@ -216,7 +216,7 @@ fun gfire(D: Wd, ds: Double, m: Stat, ra: Double, t: En, a: Double) {
         }
         "frost" -> {
             val ts = S.en.filter { !it.dead && !it.inv && hyp(it.x - P.x, it.y - P.y) < ra }.sortedBy { hyp(it.x - P.x, it.y - P.y) }.take(3)
-            for (e in ts) { ln(P.x, P.y, e.x, e.y, c, 2.0, .15); hit(e, d, c); e.mk = .8; e.md = d * .6; cb(e, d) }
+            for (e in ts) { ln(P.x, P.y, e.x, e.y, c, 2.0, .15); hit(e, d, c); e.mk = .8; e.md = d * .6; cb(e, d); pSnow(e) }
         }
     }
 }
@@ -369,7 +369,7 @@ fun aoe(x: Double, y: Double, r: Double, d: Double, ex: Set<En>? = null, c0: Str
     val c = c0 ?: S.cc
     S.cc = c
     S.en.each { e -> if (!e.dead && hyp(e.x - x, e.y - y) < r + e.r && !(ex != null && ex.contains(e))) { hit(e, d); cb?.invoke(e, d) } }
-    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); if (r >= 50) pfx("boom", x, y + (if (r >= 160) 70 else 36), if (r >= 160) 2.0 else 1.0); burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
+    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); if (r >= 50) { if (pHue(c) == 'v') pfx("implo", x, y, if (r >= 160) 2.0 else 1.0) else pfx("boom", x, y + (if (r >= 160) 70 else 36), if (r >= 160) 2.0 else 1.0) }; burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
 }
 fun beam(a: Double, len: Double, w: Double, n: Int, d: Double, c: String, ex: HashSet<En>? = null, ox0: Double? = null, oy0: Double? = null, cb: CB? = null) {
     val ox = ox0 ?: P.x; val oy = oy0 ?: P.y
@@ -446,7 +446,7 @@ fun fire(k: String, w: Wp, rp: Rp? = null): Boolean {
                 bolt(c.x, c.y, nx.x, nx.y, D.c); hit(nx, 18 * ds); stun(nx); vs.add(nx); c = nx
             }
         }
-        k == "frost" -> { hit(t, 16 * ds); t.mk = .8; t.md = 12 * ds; ln(P.x, P.y, t.x, t.y, D.c, 2.0, .15); burst(t.x, t.y, 5.0, "#cff", 120.0, .3, 3.0); snd(1000.0, .08, "sine", .04) }
+        k == "frost" -> { hit(t, 16 * ds); t.mk = .8; t.md = 12 * ds; pSnow(t); ln(P.x, P.y, t.x, t.y, D.c, 2.0, .15); burst(t.x, t.y, 5.0, "#cff", 120.0, .3, 3.0); snd(1000.0, .08, "sine", .04) }
         k == "fz_slash" -> slash(a, ra, 55 * ds, 1.3, D.c, 30 * ds)
         k == "fz_core" -> fxP(t.x, t.y, 70 * m.ar, 110 * ds)
         k == "fz_storm" -> {

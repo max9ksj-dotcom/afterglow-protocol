@@ -45,6 +45,15 @@ export const FX = {
   collect: { id: "pickups/collect-burst", o: { palette: GOLD }, fps: 15, max: 0.8, seed: 3 },
   // 칼날 베기(위에서 본 부채꼴, tools/pfx/slash_arc.mjs): 16방향으로 돌려 굽는다. 따뜻한 색 무기는 slash, 차가운 색·흰색은 slash_c
   slash: { file: "pfx/slash_arc.mjs", o: { palette: ["#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffd24a", "#fff2b0", "#ffffff"] }, fps: 20, max: 0.35, seed: 2, dirs: 16 },
+  // 무기별(2026-11-28): 펄스 탄(16방향, 반복), 궤도 수정 조각(색 4벌, 반복), 서리 눈송이, 중력 내파·블랙홀(반복)
+  shot: { id: "projectiles/plasma-shot", o: { palette: CYAN, size: 0.7 }, fps: 10, seed: 3, dirs: 16 },
+  shard_g: { id: "pickups/crystal-shard", o: { palette: ["#0a1e10", "#14401c", "#2a8a3a", "#3fae46", "#5fd04a", "#a8f080", "#e8ffe0"] }, fps: 10, seed: 2 },
+  shard_y: { id: "pickups/crystal-shard", o: { palette: GOLD }, fps: 10, seed: 2 },
+  shard_c: { id: "pickups/crystal-shard", o: { palette: CYAN }, fps: 10, seed: 2 },
+  shard_v: { id: "pickups/crystal-shard", o: { palette: VIOLET }, fps: 10, seed: 2 },
+  snow: { id: "ice/snowflake-burst", o: { palette: CYAN, count: 6 }, fps: 15, from: 0.25, max: 1.1, seed: 4 },
+  implo: { id: "explosions/implosion", o: { palette: VIOLET }, fps: 15, max: 1.2, seed: 5 },
+  hole: { id: "shadow/black-hole", o: { palette: VIOLET }, fps: 8, seed: 3 },
   slash_c: { file: "pfx/slash_arc.mjs", o: { palette: ["#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#9ee8ff", "#e8f8ff", "#ffffff"], sparks: ["#e8f8ff", "#9ee8ff", "#62c8f4", "#3a8bd8"] }, fps: 20, max: 0.35, seed: 2, dirs: 16 },
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
