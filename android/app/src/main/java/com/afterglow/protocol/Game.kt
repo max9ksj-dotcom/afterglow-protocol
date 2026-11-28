@@ -133,7 +133,8 @@ fun fxR(x: Double, y: Double, r: Double, c: String, l: Double) { S.fx.add(Fx('r'
 fun fxO(x: Double, y: Double, r: Double, c: String, l: Double, k: Boolean = false) { S.fx.add(Fx('o', l, l).also { it.x = x; it.y = y; it.r = r; it.c = c; it.k = k }) }
 fun fxD(x: Double, y: Double, r: Double, l: Double) { S.fx.add(Fx('d', l, l).also { it.x = x; it.y = y; it.r = r }) }
 fun fxP(x: Double, y: Double, r: Double, d: Double = 0.0) { S.fx.add(Fx('p', .35, .35).also { it.x = x; it.y = y; it.r = r; it.d = d }) }
-fun fxA(a: Double, r: Double, ha: Double, l: Double, c: String) { S.fx.add(Fx('a', l, l).also { it.a = a; it.r = r; it.ha = ha; it.c = c }) }
+/** 칼날 베기: pixelfx 초승달(pSlash), 이펙트를 끈 경우만 옛 부채꼴 */
+fun fxA(a: Double, r: Double, ha: Double, l: Double, c: String) { if (!pSlash(a, r, c)) S.fx.add(Fx('a', l, l).also { it.a = a; it.r = r; it.ha = ha; it.c = c }) }
 fun ln(x1: Double, y1: Double, x2: Double, y2: Double, c: String, w: Double = 3.0, m: Double = .12) {
     S.fx.add(Fx('l', m, m).also { it.x1 = x1; it.y1 = y1; it.x2 = x2; it.y2 = y2; it.c = c; it.w = w })
 }

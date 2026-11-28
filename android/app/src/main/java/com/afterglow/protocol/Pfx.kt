@@ -6,9 +6,9 @@ import org.json.JSONObject
 
 // ===== pixelfx 도트 이펙트 (https://github.com/patch-gg/pixelfx, MIT License, Copyright (c) 2026 Patch, Hugo Duprez) =====
 // 웹판 PFX/pfx/pfxUpd/drawPfx와 같음. tools/bake_pfx.mjs가 미리 그린 프레임 시트(PNG)를 gamedata.json의 PFX에서 읽어 재생만 한다
-class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr)
+class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1)
 val PFXD = HashMap<String, PfxD>()
-class Px(val k: String, val x: Double, val y: Double, val s: Double, val f: Double) { var t = 0.0 }
+class Px(val k: String, val x: Double, val y: Double, val s: Double, val f: Double, val d: Int = 0, val fp: Boolean = false) { var t = 0.0 }
 const val PXC = 70
 val PFK = mapOf("crawl" to "red", "bat" to "red", "charge" to "brown", "split" to "green", "mini" to "green", "spit" to "purple", "tank" to "steel", "bomb" to "slate")
 
@@ -17,14 +17,23 @@ fun loadPfx(o: JSONObject) {
         val d = o.getJSONObject(k)
         val bytes = Base64.decode(d.getString("d"), Base64.DEFAULT)
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inScaled = false }) ?: continue
-        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b))
+        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b), d.optInt("dirs", 1))
     }
 }
-/** k 효과를 (x,y)에 재생: 원점은 효과의 바닥(발밑), sc 배율(정수), fl 좌우 뒤집기 */
-fun pfx(k: String, x: Double, y: Double, sc: Double = 1.0, fl: Boolean = false) {
+/** k 효과를 (x,y)에 재생: 원점은 효과의 바닥(발밑), sc 배율(정수), fl 좌우 뒤집기, dk 방향 번호(여러 방향으로 구운 효과), fp 플레이어를 따라감 */
+fun pfx(k: String, x: Double, y: Double, sc: Double = 1.0, fl: Boolean = false, dk: Int = 0, fp: Boolean = false) {
     if (Sn == null || FX < 1 || !PFXD.containsKey(k)) return
     if (S.px.size >= PXC) S.px.removeAt(0)
-    S.px.add(Px(k, x, y, sc, if (fl) -1.0 else 1.0))
+    S.px.add(Px(k, x, y, sc, if (fl) -1.0 else 1.0, dk, fp))
+}
+/** 칼날 베기(위에서 본 pixelfx 초승달, 16방향, 웹판 pSlash와 같음): 따뜻한 색 무기는 slash, 차가운 색·흰색은 slash_c. 못 그리면 false(옛 부채꼴로) */
+fun pSlash(a: Double, r: Double, c: String): Boolean {
+    val h = c.removePrefix("#")
+    val f = if (h.length == 3) h.map { ("" + it + it).toInt(16) } else listOf(0, 2, 4).map { h.substring(it, it + 2).toInt(16) }
+    val k = if (f[0] > f[2] + 20) "slash" else "slash_c"
+    if (Sn == null || FX < 1 || !PFXD.containsKey(k)) return false
+    pfx(k, P.x, P.y, Math.max(1.0, Math.round(r / 56).toDouble()), false, ((Math.round(a / (Math.PI / 8)) % 16 + 16) % 16).toInt(), true)
+    return true
 }
 fun pfxUpd(dt: Double) {
     val s = Sn ?: return
@@ -34,8 +43,8 @@ fun pfxUpd(dt: Double) {
 fun drawPfx(g: G) {
     for (p in S.px) {
         val D = PFXD[p.k] ?: continue
-        val i = Math.min(D.n - 1, Math.floor(p.t * D.fps).toInt()); val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
-        g.save(); g.translate(px2(p.x), px2(p.y)); g.scale(p.f * p.s, p.s)
+        val i = p.d * D.n + Math.min(D.n - 1, Math.floor(p.t * D.fps).toInt()); val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
+        g.save(); g.translate(px2(if (p.fp) P.x else p.x), px2(if (p.fp) P.y else p.y)); g.scale(p.f * p.s, p.s)
         g.drawImage(D.s, sx.toDouble(), sy.toDouble(), D.w.toDouble(), D.h.toDouble(), -D.ox.toDouble(), -D.oy.toDouble(), D.w.toDouble(), D.h.toDouble()); g.restore()
     }
 }
