@@ -29,6 +29,18 @@ fun wos(k: String, v: String = ""): Spr = WSC.getOrPut(k + v) {
 
 fun bv(k: String): Double = Sn?.bkv?.get(k) ?: 0.0
 fun chCost(): Int = Math.round(CHC * Math.pow(CHG, S.chn.toDouble())).toInt()
+// 레벨업 카드 등급(무기 강화·능력·증강). 행운 1단계 = 행운의 책 일반 1렙(0.15). 일반 80-5s, 희귀 20+5s(50에서 꺾여 -2씩), 영웅은 3단계부터 +2씩, 전설은 6단계부터 +1씩
+const val LGS = .15; const val LGH = 3; const val LGL = 6
+fun lvGW(): DoubleArray { val s = Math.floor(bv("lk") / LGS + 1e-6).toInt(); return doubleArrayOf(Math.max(0, 80 - 5 * s).toDouble(), (if (s <= 6) 20 + 5 * s else Math.max(0, 50 - 2 * (s - 6))).toDouble(), (if (s < LGH) 0 else 2 * (s - LGH + 1)).toDouble(), (if (s < LGL) 0 else s - LGL + 1).toDouble()) }
+fun lvG(mn: Int = 0): Int {
+    val w = lvGW(); var t = 0.0; for (i in mn until 4) t += w[i]
+    if (t <= 0) return mn
+    var x = rnd() * t
+    for (i in mn until 4) { x -= w[i]; if (x < 0) return i }
+    return 3
+}
+private val GTR = Regex("([+-])([0-9]+(?:[.][0-9]+)?)")
+fun gTx(s: String, m: Double): String = if (m == 1.0) s else GTR.replace(s) { val v = Math.round(it.groupValues[2].toDouble() * m * 100) / 100.0; it.groupValues[1] + (if (v == Math.floor(v)) v.toLong().toString() else v.toString()) }
 fun rar(mn: Int = 0): Int {
     val L = bv("lk"); val w = doubleArrayOf(50.0, 30 * (1 + L), 15 * (1 + 1.5 * L), 5 * (1 + 2 * L))
     var t = 0.0; for (i in mn until 4) t += w[i]
