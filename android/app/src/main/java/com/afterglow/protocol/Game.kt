@@ -369,7 +369,7 @@ fun aoe(x: Double, y: Double, r: Double, d: Double, ex: Set<En>? = null, c0: Str
     val c = c0 ?: S.cc
     S.cc = c
     S.en.each { e -> if (!e.dead && hyp(e.x - x, e.y - y) < r + e.r && !(ex != null && ex.contains(e))) { hit(e, d); cb?.invoke(e, d) } }
-    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); if (r >= 50) { if (pHue(c) == 'v') pfx("implo", x, y, if (r >= 160) 2.0 else 1.0) else pfx("boom", x, y + (if (r >= 160) 70 else 36), if (r >= 160) 2.0 else 1.0) } burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
+    fxR(x, y, r, c, .34); fxO(x, y, r * .8, "#fff", .12, true); if (r >= 50) { if (pHue(c) == 'v') pfx("implo", x, y, if (r >= 160) 2.0 else 1.0) else pfx("boom", x, y + (if (r >= 160) 70 else 36), if (r >= 160) 2.0 else 1.0) }; burst(x, y, Math.min(26.0, r / 3), c, r * 4, .5, 3.0); shake(Math.min(7.0, r / 14)); snd(110.0, .22, "sawtooth", .06)
 }
 fun beam(a: Double, len: Double, w: Double, n: Int, d: Double, c: String, ex: HashSet<En>? = null, ox0: Double? = null, oy0: Double? = null, cb: CB? = null) {
     val ox = ox0 ?: P.x; val oy = oy0 ?: P.y
