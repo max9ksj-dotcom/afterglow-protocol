@@ -41,7 +41,7 @@ class Wp(var l: Int, var t: Double) { var q = 0.0 }
 class Prj(var x: Double, var y: Double, var a: Double, val d: Double, val tg: En?, var l: Double, val tn: Double, val cb: CB? = null, val ch: Boolean = false) {
     val tr = ArrayList<DoubleArray>()
 }
-class EP(var x: Double, var y: Double, var vx: Double, var vy: Double, var l: Double, val d: Double = 8.0, val h: Double = 0.0, val rd: String? = null)
+class EP(var x: Double, var y: Double, var vx: Double, var vy: Double, var l: Double, val d: Double = 8.0, val h: Double = 0.0, val rd: String? = null, val m: Boolean = false) { var ph = 0.0 }
 class Mine(val x: Double, val y: Double, var ar: Double, val d: Double, val r: Double, var x_: Boolean = false) { var lf = 6.0 }
 class Gem(var x: Double, var y: Double, val v: Double, val k: String, var a: Double = 0.0, var g: Boolean = false) { var vac = false }
 class Pt(var x: Double, var y: Double, var vx: Double, var vy: Double, var l: Double, val m: Double, val c: String, val s: Double)
@@ -78,7 +78,7 @@ class St(val w0: String, @JvmField var T: Double) {
     var hf = 1.0; var xo = 0.0; var lastSwap: Double? = null; var rivalId: String? = null; var rcs: Spr? = null; var t3 = false
     var cur: List<Opt> = emptyList(); var bonus = false
     var oc = 0; var fl = 0; var mut: Mut? = null; var mk2 = 0.0; var db = 0.0; var da = 0.0; var dv = 0.0; var tt = 0.0; var cr0 = 0; var rush = false
-    val wo = ArrayList<Wo>(); var gd = 0.0; var chn = 0; var wst = 0.0; var wft = 0.0; var wbt = 0.0; val px = ArrayList<Px>(); var npf = false; val bks = LinkedHashMap<String, Int>(); val bkv = HashMap<String, Double>()
+    val wo = ArrayList<Wo>(); var gd = 0.0; var chn = 0; var wst = 0.0; var wft = 0.0; var wbt = 0.0; val px = ArrayList<Px>(); var npf = false; var epn = 0; val bks = LinkedHashMap<String, Int>(); val bkv = HashMap<String, Double>()
     val na = ArrayList<String>()
 }
 
@@ -513,13 +513,13 @@ fun bossAtk(e: En) {
     val x = e.x; val y = e.y; val R = if (e.hp < e.mh * .6) 210.0 else 170.0
     fxD(x, y, R, .9)
     S.q.add(Q(.9) {
-        fxR(x, y, R, "#f55", .4); burst(x, y, 40.0, "#f84", 420.0, .6, 4.0); shake(10.0); snd(70.0, .35, "sawtooth", .1)
+        fxR(x, y, R, "#f55", .4); if (!pSlam(x, y, 2.0)) burst(x, y, 40.0, "#f84", 420.0, .6, 4.0); shake(10.0); snd(70.0, .35, "sawtooth", .1)
         if (hyp(P.x - x, P.y - y) < R && P.inv <= 0) { P.hp -= 32 * stat().am; P.inv = invT(); stop(.08); S.vg = .6; shake(12.0) }
     })
 }
 fun bRing(e: En, n: Int, off: Double, spd: Double, d: Double) {
     for (i in 0 until n) hb(e.x, e.y, off + i * TAU / n, spd, d, 0.0, null)
-    fxR(e.x, e.y, e.r * 2.2, "#ff7744", .35); snd(180.0, .2, "square", .06)
+    fxR(e.x, e.y, e.r * 2.2, "#ff7744", .35); pBlast(e.x, e.y, e.r * 2.2, "#ff7744"); snd(180.0, .2, "square", .06)
 }
 val BPTN = mapOf("slam" to "내려찍기", "ring" to "잔광 방출", "stomp" to "연속 강타", "cross" to "균열 광선", "spiral" to "회전 탄막", "seek" to "추적 구체")
 fun bptFire(k: String, e: En, rg: Boolean, du: Double = 0.0) {
@@ -605,7 +605,7 @@ fun eliteAI(e: En, dt: Double, a: Double, dd: Double) {
 fun bossLast(e: En) {
     e.ds = true; e.inv = true; S.ep.clear(); S.q.add(Q(1.0) { e.inv = false }); e.cd = Math.max(e.cd, 4.5); e.st = 0
     S.msg = (if (S.pg >= 4) "심층 수호자" else "잔광 거수") + " — 최후의 발악!"; S.mt = 2.4; S.bt = .5; shake(14.0); stop(.15); snd(45.0, .8, "sawtooth", .13)
-    fxR(e.x, e.y, 360.0, "#ffd24a", .8); fxO(e.x, e.y, 160.0, "#ffffff", .2, true); burst(e.x, e.y, 60.0, "#ffd24a", 520.0, .8, 5.0); bugName(e, "최후의 발악")
+    fxR(e.x, e.y, 360.0, "#ffd24a", .8); fxO(e.x, e.y, 160.0, "#ffffff", .2, true); if (!pfx("plasma", e.x, e.y, 2.0)) burst(e.x, e.y, 60.0, "#ffd24a", 520.0, .8, 5.0); bugName(e, "최후의 발악")
     for (i in 0 until 3) S.q.add(Q(1.0 + i * .5) { if (!e.dead) bRing(e, 20, i * .16, 160.0, 10.0) })
     bptFire("spiral", e, true, 2.6)
 }
@@ -625,24 +625,25 @@ fun bossRage(e: En) {
     S.q.add(Q(1.2) { e.inv = false }); S.ep.clear(); P.inv = Math.max(P.inv, 1.0)
     val dx = P.x - e.x; val dy = P.y - e.y; val dl = Math.max(1.0, hyp(dx, dy))
     S.pull = Pull(P.x + dx / dl * 170, P.y + dy / dl * 170, .35, 520.0)
-    fxR(e.x, e.y, 320.0, "#ff3b3b", .7); fxO(e.x, e.y, 140.0, "#ffffff", .18, true); burst(e.x, e.y, 70.0, "#ff5a3a", 520.0, .8, 5.0)
+    fxR(e.x, e.y, 320.0, "#ff3b3b", .7); fxO(e.x, e.y, 140.0, "#ffffff", .18, true); if (!pSlam(e.x, e.y, 3.0)) burst(e.x, e.y, 70.0, "#ff5a3a", 520.0, .8, 5.0)
     shake(16.0); stop(.18); S.bt = .4; snd(55.0, .7, "sawtooth", .13); S.msg = "잔광 거수 — 분노!"; S.mt = 2.2; bugName(e, "분노")
 }
 
 // ===== 보스 공격 도구 =====
 fun hurtP(d: Double) {
     if (P.inv > 0) return
-    P.hp -= d * stat().am; P.inv = invT(); S.cb = 0; shake(7.0); stop(.05); S.vg = .5; burst(P.x, P.y, 10.0, "#f55", 250.0, .35, 3.0); snd(90.0, .2, "sawtooth", .08)
+    P.hp -= d * stat().am; P.inv = invT(); S.cb = 0; shake(7.0); stop(.05); S.vg = .5; if (!pfx("phit", P.x, P.y, 2.0)) burst(P.x, P.y, 10.0, "#f55", 250.0, .35, 3.0); snd(90.0, .2, "sawtooth", .08)
 }
 fun hb(x: Double, y: Double, a: Double, spd: Double, d: Double, h: Double, rd: String?) {
     if (S.ep.size > 220) return
-    S.ep.add(EP(x, y, cos(a) * spd, sin(a) * spd, 5.0, d, h, rd))
+    S.epn = (S.epn + 1) % 64
+    S.ep.add(EP(x, y, cos(a) * spd, sin(a) * spd, 5.0, d, h, rd).also { it.ph = S.epn * .137 })
 }
 fun harea(x: Double, y: Double, r: Double, d: Double, delay0: Double, c: String, rd: String? = null) {
     val delay = delay0 * (if (S.pg == 3) S.hf else 1.0)
     fxD(x, y, r, delay)
     S.q.add(Q(delay) {
-        fxR(x, y, r, c, .35); burst(x, y, Math.min(24.0, r / 3), c, r * 4, .5, 3.0); shake(3.0); snd(110.0, .18, "triangle", .06)
+        fxR(x, y, r, c, .35); if (!pBlast(x, y, r, c)) burst(x, y, Math.min(24.0, r / 3), c, r * 4, .5, 3.0); shake(3.0); snd(110.0, .18, "triangle", .06)
         if (hyp(P.x - x, P.y - y) < r + 10) hurtP(d)
         if (rd != null) rvR(rd, x, y, d)
     })
@@ -651,7 +652,7 @@ fun hbeam(x: Double, y: Double, a: Double, len: Double, w: Double, d: Double, de
     val delay = delay0 * (if (S.pg == 3) S.hf else 1.0)
     S.fx.add(Fx('t', delay, delay).also { it.x = x; it.y = y; it.a = a; it.len = len; it.w = w })
     S.q.add(Q(delay) {
-        ln(x, y, x + cos(a) * len, y + sin(a) * len, c, w + 4, .3); shake(4.0); snd(500.0, .2, "sawtooth", .06)
+        if (!pBeam(x, y, a, len, w + 4, c, true)) ln(x, y, x + cos(a) * len, y + sin(a) * len, c, w + 4, .3); shake(4.0); snd(500.0, .2, "sawtooth", .06)
         val dx = P.x - x; val dy = P.y - y
         val pr = dx * cos(a) + dy * sin(a); val pp = Math.abs(-dx * sin(a) + dy * cos(a))
         if (pr > 0 && pr < len && pp < w + 8) hurtP(d)
@@ -1049,7 +1050,7 @@ private fun enemyStep(e: En, dt: Double, m: Stat) {
         "spit" -> {
             if (dd < 170) sp = -sp else if (dd < 240) sp = 0.0
             if (e.cd <= 0) { e.cd = 2.4; e.tl = .45 }
-            if (e.tl > 0) { e.tl -= dt; if (e.tl <= 0) S.ep.add(EP(e.x, e.y, cos(a) * 170, sin(a) * 170, 3.5)) }
+            if (e.tl > 0) { e.tl -= dt; if (e.tl <= 0) S.ep.add(EP(e.x, e.y, cos(a) * 170, sin(a) * 170, 3.5, m = true)) }
         }
         "bomb" -> {
             val BR = if (e.el) 130.0 else 85.0
