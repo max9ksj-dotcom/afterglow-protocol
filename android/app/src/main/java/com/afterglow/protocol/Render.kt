@@ -753,11 +753,21 @@ fun draw(g: G) {
         val px = rd(P.x); val py = rd(P.y)
         g.save(); g.lighter = true; g.fillStyle = "rgba(95,216,255,.13)"; g.circleFill(px, py, 22.0); g.restore()
         g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(px - 10, py + 14, 20.0, 4.0); drawBack(g, px, py)
-        g.save(); g.translate(px, py - bob); g.scale(P.dr * 2, 2.0); g.globalAlpha = .8
-        for ((ox, oy) in listOf(Pair(-1.0, 0.0), Pair(1.0, 0.0), Pair(0.0, -1.0), Pair(0.0, 1.0))) g.drawImage(H2.w, -8 + ox, -8 + oy)
-        g.globalAlpha = 1.0
-        if (P.inv > 0 && P.inv <= .45 && odd(P.inv * 20)) g.globalAlpha = .4
-        g.drawImage(im, -8.0, -8.0); g.restore(); g.globalAlpha = 1.0; drawHeld(g, px, py - bob)
+        val ck = "pc_" + SV.ch + (if (mv) "_w" else "_i")
+        if (PFXD.containsKey(ck)) {
+            // 코드로 그린 캐릭터 시트(웹판과 같음): 바깥 흰 테두리 → 몸(피격 직후 흰색판, 무적 끝무렵 깜빡임)
+            val flp = P.dr < 0; val bl = if (P.inv > 0 && P.inv <= .45 && odd(P.inv * 20)) .4 else 1.0
+            val ho = pfxHalo(ck)
+            if (ho != null) { g.globalAlpha = .55 * bl; sprDraw(g, ck, px, py + 16, flp, P.at, ho, 1) }
+            g.globalAlpha = bl; sprDraw(g, ck, px, py + 16, flp, P.at, if (P.inv > .45) pfxWhite(ck) else null)
+            g.globalAlpha = 1.0; drawHeld(g, px, py + 4)
+        } else {
+            g.save(); g.translate(px, py - bob); g.scale(P.dr * 2, 2.0); g.globalAlpha = .8
+            for ((ox, oy) in listOf(Pair(-1.0, 0.0), Pair(1.0, 0.0), Pair(0.0, -1.0), Pair(0.0, 1.0))) g.drawImage(H2.w, -8 + ox, -8 + oy)
+            g.globalAlpha = 1.0
+            if (P.inv > 0 && P.inv <= .45 && odd(P.inv * 20)) g.globalAlpha = .4
+            g.drawImage(im, -8.0, -8.0); g.restore(); g.globalAlpha = 1.0; drawHeld(g, px, py - bob)
+        }
     }
     if (tb("aa") <= 0 && S.run && !S.pz) {
         val aa = aimAngle(); val qx = P.x; val qy = P.y

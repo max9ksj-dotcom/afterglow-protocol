@@ -1,0 +1,90 @@
+// 도트 그림 생성 도구 (pixelfx 방식): 몸을 타원체·캡슐 조각으로 만들고, 왼쪽 위에서 오는 빛으로 명암을 계산해
+// 색 단계(램프)에 딱 끊어지게 맞춘 뒤, 바깥에 잉크 외곽선 한 줄, 앞뒤로 겹치는 곳에 안쪽 선, 빛 반대쪽 가장자리에
+// 잔광 테두리(rim)를 넣는다. 빛나는 부분은 light 버퍼(더하기 빛)에 넣는다.
+// pixelfx(https://github.com/patch-gg/pixelfx, MIT)의 Painter 위에서 돈다: tools/bake_pfx.mjs가 core를 넘긴다.
+export function libFor(core) {
+  const { hex, mix } = core;
+  const N = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+  const LIGHT = N(-0.6, -0.75, 0.65), HALF = N(LIGHT[0], LIGHT[1], LIGHT[2] + 1);
+  const H = (c) => (typeof c === "number" ? c : hex(c));
+  // 5단계 램프: 가장 어두움, 어두움, 중간, 밝음, 반짝임 — 어두운 색 d와 밝은 색 l, 잉크 k로 만든다
+  function ramp5(d, l, k = "#0b0a10", sp = "#ffffff") {
+    d = H(d); l = H(l); k = H(k);
+    return [mix(d, k, 0.45), d, mix(d, l, 0.5), l, mix(l, H(sp), 0.45)];
+  }
+  // 조각이 (x, y) 픽셀 중심을 덮으면 [깊이, 법선x, 법선y, 법선z, 따라 간 비율] — 아니면 null
+  function hit(q, x, y) {
+    if (q.t === "e") {
+      const u = (x - q.x) / q.rx, v = (y - q.y) / q.ry, d = u * u + v * v;
+      if (d > 1) return null;
+      const nz = Math.sqrt(1 - d);
+      return [q.z + nz * (q.rz ?? Math.min(q.rx, q.ry)), u, v, nz, 0];
+    }
+    if (q.t === "c") {
+      const dx = q.bx - q.ax, dy = q.by - q.ay, L2 = dx * dx + dy * dy || 1;
+      const s = Math.max(0, Math.min(1, ((x - q.ax) * dx + (y - q.ay) * dy) / L2));
+      const cx = q.ax + dx * s, cy = q.ay + dy * s, r = q.r + ((q.r1 ?? q.r) - q.r) * s;
+      const ex = x - cx, ey = y - cy, d = Math.hypot(ex, ey);
+      if (d > r) return null;
+      const nz = Math.sqrt(Math.max(0, 1 - (d / r) ** 2));
+      return [q.z + nz * r, ex / r, ey / r, nz, s];
+    }
+    return null;
+  }
+  // 명암 → 램프 칸 (딱 끊어지는 단계). gloss면 반짝임 칸까지 쓴다
+  function tone(q, n) {
+    const nn = N(n[0], n[1], n[2]), d = Math.max(0, nn[0] * LIGHT[0] + nn[1] * LIGHT[1] + nn[2] * LIGHT[2]);
+    const v = (q.amb ?? 0.16) + d * (q.kd ?? 0.95);
+    if (q.gloss) { const s = Math.max(0, nn[0] * HALF[0] + nn[1] * HALF[1] + nn[2] * HALF[2]); if (Math.pow(s, q.gloss) > 0.55) return 4; }
+    return v > 0.8 ? 3 : v > 0.52 ? 2 : v > 0.27 ? 1 : 0;
+  }
+  /**
+   * parts를 box [x0,y0,x1,y1] 안에 그린다. opt: ink(외곽선 색), rim(잔광 테두리 색), rimK, zt(안쪽 선 깊이 차)
+   * 조각: { t:'e'|'c', ..., z, m: 램프, g: 무리 이름, gloss, paint(x,y,hit,idx) → 색(직접 칠하기), sharp(주변에 항상 안쪽 선),
+   *        emit: [색, 세기, 반경](빛), noRim }
+   */
+  function render(p, parts, box, opt = {}) {
+    const [x0, y0, x1, y1] = box, W = x1 - x0 + 1, Hh = y1 - y0 + 1, n = W * Hh;
+    const col = new Int32Array(n), zb = new Float32Array(n).fill(-1e9), pid = new Int16Array(n).fill(-1), tid = new Int8Array(n);
+    parts.forEach((q, qi) => {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const h = hit(q, x + 0.5, y + 0.5);
+        if (!h) continue;
+        const i = (y - y0) * W + (x - x0);
+        if (h[0] <= zb[i]) continue;
+        const ti = tone(q, [h[1], h[2], h[3]]), c = q.paint ? q.paint(x + 0.5, y + 0.5, h, ti) : q.m[Math.min(ti, q.m.length - 1)];
+        if (c === null) continue;
+        zb[i] = h[0]; pid[i] = qi; col[i] = H(c); tid[i] = ti;
+      }
+    });
+    const ink = H(opt.ink ?? "#0b0a10"), zt = opt.zt ?? 1.6, out = new Int32Array(col);
+    const at = (x, y) => (x < x0 || x > x1 || y < y0 || y > y1 ? -1 : (y - y0) * W + (x - x0));
+    const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = at(x, y), q = parts[pid[i]];
+      if (pid[i] < 0) continue;
+      // 안쪽 선: 다른 무리가 확실히 앞에 있거나(sharp) 붙어 있으면, 뒤쪽 픽셀을 잉크로
+      for (const [dx, dy] of D4) {
+        const j = at(x + dx, y + dy); if (j < 0 || pid[j] < 0) continue;
+        const r = parts[pid[j]];
+        if (r.g === q.g) continue;
+        if (zb[j] > zb[i] + zt || (r.sharp && zb[j] >= zb[i] - 0.01) || (q.sharpIn && zb[j] > zb[i])) { out[i] = mix(ink, col[i], opt.inner ?? 0.25); break; }
+      }
+    }
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const i = at(x, y);
+      if (pid[i] >= 0) {
+        // 잔광 테두리: 빛 반대쪽(오른쪽·아래)이 비어 있는 가장자리
+        const q = parts[pid[i]], er = at(x + 1, y), eb = at(x, y + 1);
+        if (opt.rim && !q.noRim && out[i] === col[i] && ((er < 0 || pid[er] < 0) || (eb < 0 || pid[eb] < 0)) && tid[i] <= 2) out[i] = mix(col[i], H(opt.rim), opt.rimK ?? 0.5);
+        p.px(x, y, out[i]);
+        continue;
+      }
+      // 바깥 잉크 외곽선(4방향)
+      for (const [dx, dy] of D4) { const j = at(x + dx, y + dy); if (j >= 0 && pid[j] >= 0) { p.px(x, y, ink); break; } }
+    }
+    for (const q of parts) if (q.emit) { const [c, k, r] = q.emit; p.glow(q.t === "e" ? q.x : (q.ax + q.bx) / 2, q.t === "e" ? q.y : (q.ay + q.by) / 2, r, H(c), k); }
+    return { col: out, pid, W, H: Hh };
+  }
+  return { ramp5, render, hit, N, H };
+}
