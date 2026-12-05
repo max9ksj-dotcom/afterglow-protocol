@@ -1,6 +1,12 @@
 package com.afterglow.protocol
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.Rect
 import android.util.Base64
 import org.json.JSONObject
 
@@ -68,6 +74,36 @@ fun pfxBeam(g: G, p: Px) {
     val i = Math.min(D.n - 1, Math.floor(p.t * D.fps).toInt()); val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
     g.save(); g.lighter = false; g.translate(Math.round(p.x).toDouble(), Math.round(p.y).toDouble()); g.rotate(p.rot ?: 0.0); g.scale(p.lx, p.s)
     g.drawImage(D.s, sx.toDouble(), sy.toDouble(), D.w.toDouble(), D.h.toDouble(), -(D.ox + BMX), -(D.oy + BMY), D.w.toDouble(), D.h.toDouble()); g.restore()
+}
+// ===== 코드로 그린 그림 시트(캐릭터 등, tools/art/*.mjs → PFX의 pc_*). 웹판 pfxWhite/pfxHalo/sprDraw와 같음 =====
+val PFW = HashMap<String, Spr>()
+val PFH = HashMap<String, Spr>()
+/** 시트 k의 흰색판(피격 번쩍임) */
+fun pfxWhite(k: String): Spr? { PFW[k]?.let { return it }; val D = PFXD[k] ?: return null; return tintC(D.s, "#ffffff", 1.0).also { PFW[k] = it } }
+/** 그림 바깥 1px 흰 테두리만(몸 안은 비움): 칸마다 사방 1px씩 넓힌 시트 → sprDraw(..., src, 1) */
+fun pfxHalo(k: String): Spr? {
+    PFH[k]?.let { return it }
+    val D = PFXD[k] ?: return null; val w = pfxWhite(k) ?: return null
+    val W = D.w + 2; val H = D.h + 2
+    val b = Bitmap.createBitmap(W * D.c, H * ((D.n + D.c - 1) / D.c), Bitmap.Config.ARGB_8888)
+    val cv = Canvas(b); val p = Paint().apply { isFilterBitmap = false }
+    val po = Paint().apply { isFilterBitmap = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
+    val sr = Rect(); val dr = Rect()
+    for (i in 0 until D.n) {
+        val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h; val dx = (i % D.c) * W + 1; val dy = (i / D.c) * H + 1
+        sr.set(sx, sy, sx + D.w, sy + D.h)
+        for ((ox, oy) in listOf(Pair(-1, 0), Pair(1, 0), Pair(0, -1), Pair(0, 1))) { dr.set(dx + ox, dy + oy, dx + ox + D.w, dy + oy + D.h); cv.drawBitmap(w.b, sr, dr, p) }
+        dr.set(dx, dy, dx + D.w, dy + D.h); cv.drawBitmap(D.s.b, sr, dr, po)
+    }
+    return Spr(b).also { PFH[k] = it }
+}
+/** 시트 k의 t초 장면(반복)을 원점(발밑)이 (x,y)에 오게 1px 격자로 그림. src 다른 시트(흰색판·테두리), p 칸 여백 */
+fun sprDraw(g: G, k: String, x: Double, y: Double, fl: Boolean, t: Double, src: Spr? = null, p: Int = 0) {
+    val D = PFXD[k] ?: return
+    val i = ((Math.floor(t * D.fps).toInt() % D.n) + D.n) % D.n; val W = D.w + 2 * p; val H = D.h + 2 * p
+    val sx = (i % D.c) * W; val sy = (i / D.c) * H
+    g.save(); g.translate(Math.round(x).toDouble(), Math.round(y).toDouble()); if (fl) g.scale(-1.0, 1.0)
+    g.drawImage(src ?: D.s, sx.toDouble(), sy.toDouble(), W.toDouble(), H.toDouble(), (-D.ox - p).toDouble(), (-D.oy - p).toDouble(), W.toDouble(), H.toDouble()); g.restore()
 }
 /** 각도 → 16방향 번호 */
 fun pDir(a: Double) = ((Math.round(a / (Math.PI / 8)) % 16 + 16) % 16).toInt()

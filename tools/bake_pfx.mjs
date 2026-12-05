@@ -6,7 +6,7 @@
 //   node tools/bake_pfx.mjs <pixelfx 폴더> --preview <출력폴더>  → 효과마다 확인용 PNG(프레임을 가로로 늘어놓은 것)
 //
 // 효과 목록(FX)의 각 항목: 게임 안 이름 → pixelfx 효과 id, 색(palette 등 옵션), 초당 프레임, 최대 길이(초), 씨앗(seed).
-// 그 밖에 from(시작 시각), dirs(방향 수), keep(끝을 흐리지 않음, 반복용), clip(원점 기준 [x0,y0,x1,y1] 밖을 버림).
+// 그 밖에 from(시작 시각), dirs(방향 수), keep(끝을 흐리지 않음, 반복용), clip(원점 기준 [x0,y0,x1,y1] 밖을 버림), colors(색 수, 기본 15).
 // 색은 게임 색감(잔광 주황·하늘색·몬스터별 색)에 맞춰 바꿨다. 프레임은 빈 가장자리를 잘라 내고 원점(피벗)을 같이 저장한다.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -27,6 +27,14 @@ const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff"
 const HEAL = ["#08201a", "#0f3f2c", "#17663e", "#24924e", "#3ec466", "#5dff8a", "#c8ffd8", "#ffffff"];
 const BOSS = ["#2a0606", "#5a0e0a", "#a01c10", "#e03a1c", "#ff5a3a", "#ff8a5a", "#ffd2b0", "#ffffff"]; // 보스 공격(위험) 주황빨강
 const RED = ["#1a0408", "#4a0a14", "#8a1424", "#c8243a", "#ff3b6b", "#ff7a9a", "#ffd0dc", "#ffffff"]; // 적 탄환 분홍빨강
+// 플레이어 캐릭터(tools/art/hero.mjs, 2026-12-05): 게임 CHR의 pal과 같은 색 + 머리 장식(acc, 장식 색 ac). pc_<id>_i 서 있기(0.8초), pc_<id>_w 걷기(0.6초)
+const HEROES = {
+  kai: [{ o: "#14102a", h: "#2c335c", H: "#5560a8", v: "#5fd8ff", V: "#e0faff", a: "#ffb347", A: "#c4701f", w: "#fff", g: "#3a3f66" }, "", "#ffffff"],
+  lira: [{ o: "#10202a", h: "#2c5a6e", H: "#6fc4e0", v: "#ff8ad8", V: "#ffe0f4", a: "#5fd8ff", A: "#2a8ab0", w: "#fff", g: "#36506a" }, "ant", "#ff8ad8"],
+  bolt: [{ o: "#0e2012", h: "#2c5a3a", H: "#5aa070", v: "#ffe14a", V: "#fff7b0", a: "#7acb5a", A: "#3f8a30", w: "#fff", g: "#3a5a3a" }, "bolt", "#7dff9a"],
+  nova: [{ o: "#1a1030", h: "#4a2c7a", H: "#8a5ac8", v: "#99eeff", V: "#e8fbff", a: "#c77dff", A: "#7a3ab0", w: "#fff", g: "#4a3a6a" }, "crown", "#e0b0ff"],
+  ember: [{ o: "#2a0e0e", h: "#5a2020", H: "#a04040", v: "#ffb347", V: "#ffe9b0", a: "#e8452a", A: "#9a2010", w: "#fff", g: "#4a2a2a" }, "horns", "#ff5a3a"],
+};
 const KILL = { // 처치 연기: 몬스터 색 계열
   red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
   brown: ["#1a0c06", "#3a1a08", "#6a3a1a", "#94532a", "#b86a3a", "#e0a070", "#ffe0b8"],
@@ -75,6 +83,7 @@ export const FX = {
   mana_v: { id: "arcane/mana-burst", o: { palette: VIOLET }, fps: 15, from: 0.25, max: 1.3, seed: 9 },
   beam_r: { id: "arcane/arcane-beam", o: { palette: BOSS }, fps: 20, max: 0.35, seed: 10 },
   phit: { id: "impacts/hit-spark", o: { palette: RED, height: 0, aim: 0 }, fps: 24, max: 0.32, seed: 4 },
+  ...Object.fromEntries(Object.entries(HEROES).flatMap(([id, [pal, acc, ac]]) => [["idle", "i", 0.8], ["walk", "w", 0.6]].map(([mode, k, max]) => ["pc_" + id + "_" + k, { file: "art/hero.mjs", o: { pal, acc, ac, mode }, fps: 10, max, keep: true, colors: 48 }]))),
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
 
@@ -144,7 +153,7 @@ async function bake(key, s) {
   if (x1 < 0) throw new Error(key + ": 빈 효과");
   const w = x1 - x0 + 1, h = y1 - y0 + 1, c = Math.min(N, Math.max(1, Math.ceil(Math.sqrt(N * h / w)))), r = Math.ceil(N / c);
   const crop = frames.map((px) => { const o = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) o.set(px.subarray(((y + y0) * W + x0) * 4, ((y + y0) * W + x1 + 1) * 4), y * w * 4); return o; });
-  const q = quantize(crop, w, h), sheet = new Uint8Array(w * c * h * r);
+  const q = quantize(crop, w, h, s.colors ?? 15), sheet = new Uint8Array(w * c * h * r);
   q.out.forEach((ix, i) => { const cx = (i % c) * w, cy = Math.floor(i / c) * h; for (let y = 0; y < h; y++) sheet.set(ix.subarray(y * w, y * w + w), (cy + y) * w * c + cx); });
   const data = pngIdx(w * c, h * r, sheet, q.plte, q.trns);
   if (PREVIEW) {
