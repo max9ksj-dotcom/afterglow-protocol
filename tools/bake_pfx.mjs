@@ -65,6 +65,12 @@ const MONS = {
   b_beast: { file: "art/mon.mjs", o: { kind: "beast", pal: BSP, sc: 1.5, per: 1 }, fps: 8, max: 1, keep: true, colors: 48 },
   b_error: { file: "art/mon.mjs", o: { kind: "error", pal: HBP, sc: 1.5, per: 1 }, fps: 8, max: 1, keep: true, colors: 48 },
 };
+// 맵 바닥(tools/art/floor.mjs, 2026-12-05): floor 32×32 타일 48칸(칸 = 종류×8 + 변형, 종류는 게임 bgChunk의 k), floor_g 회로·수정 타일의 빛 번짐 16칸.
+// 프레임 하나가 타일 하나라서 fps 1, max = 칸 수. 판 경계(이음매)는 게임이 그린다
+const FLOOR = {
+  floor: { file: "art/floor.mjs", o: { mode: "base" }, fps: 1, max: 48, keep: true, colors: 48 },
+  floor_g: { file: "art/floor.mjs", o: { mode: "glow" }, fps: 1, max: 16, keep: true, colors: 24 },
+};
 const KILL = { // 처치 연기: 몬스터 색 계열
   red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
   brown: ["#1a0c06", "#3a1a08", "#6a3a1a", "#94532a", "#b86a3a", "#e0a070", "#ffe0b8"],
@@ -115,6 +121,7 @@ export const FX = {
   phit: { id: "impacts/hit-spark", o: { palette: RED, height: 0, aim: 0 }, fps: 24, max: 0.32, seed: 4 },
   ...Object.fromEntries(Object.entries(HEROES).flatMap(([id, [pal, acc, ac]]) => [["idle", "i", 0.8], ["walk", "w", 0.6]].map(([mode, k, max]) => ["pc_" + id + "_" + k, { file: "art/hero.mjs", o: { pal, acc, ac, mode }, fps: 10, max, keep: true, colors: 48 }]))),
   ...MONS,
+  ...FLOOR,
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
 
