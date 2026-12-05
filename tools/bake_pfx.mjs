@@ -6,6 +6,7 @@
 //   node tools/bake_pfx.mjs <pixelfx 폴더> --preview <출력폴더>  → 효과마다 확인용 PNG(프레임을 가로로 늘어놓은 것)
 //
 // 효과 목록(FX)의 각 항목: 게임 안 이름 → pixelfx 효과 id, 색(palette 등 옵션), 초당 프레임, 최대 길이(초), 씨앗(seed).
+// 그 밖에 from(시작 시각), dirs(방향 수), keep(끝을 흐리지 않음, 반복용), clip(원점 기준 [x0,y0,x1,y1] 밖을 버림).
 // 색은 게임 색감(잔광 주황·하늘색·몬스터별 색)에 맞춰 바꿨다. 프레임은 빈 가장자리를 잘라 내고 원점(피벗)을 같이 저장한다.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -24,6 +25,8 @@ const CYAN = ["#06141e", "#0b2a40", "#11507a", "#1f86b8", "#3bbce8", "#5fd8ff", 
 const GOLD = ["#1e1206", "#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffd24a", "#fff2b0", "#ffffff"];
 const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff", "#ecc8ff", "#ffffff"];
 const HEAL = ["#08201a", "#0f3f2c", "#17663e", "#24924e", "#3ec466", "#5dff8a", "#c8ffd8", "#ffffff"];
+const BOSS = ["#2a0606", "#5a0e0a", "#a01c10", "#e03a1c", "#ff5a3a", "#ff8a5a", "#ffd2b0", "#ffffff"]; // 보스 공격(위험) 주황빨강
+const RED = ["#1a0408", "#4a0a14", "#8a1424", "#c8243a", "#ff3b6b", "#ff7a9a", "#ffd0dc", "#ffffff"]; // 적 탄환 분홍빨강
 const KILL = { // 처치 연기: 몬스터 색 계열
   red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
   brown: ["#1a0c06", "#3a1a08", "#6a3a1a", "#94532a", "#b86a3a", "#e0a070", "#ffe0b8"],
@@ -62,6 +65,16 @@ export const FX = {
   mine: { id: "explosions/grenade", o: { palette: AMB, body: ["#1a0e10", "#3a1c1c", "#6a2e26", "#a04a36", "#e07a54"] }, fps: 30, from: 1.5, max: 1.6, seed: 6, keep: true },
   mboom: { id: "explosions/grenade", o: { palette: AMB, body: ["#1a0e10", "#3a1c1c", "#6a2e26", "#a04a36", "#e07a54"] }, fps: 15, from: 1.6, max: 2.6, seed: 6 },
   slash_c: { file: "pfx/slash_arc.mjs", o: { palette: ["#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#9ee8ff", "#e8f8ff", "#ffffff"], sparks: ["#e8f8ff", "#9ee8ff", "#62c8f4", "#3a8bd8"] }, fps: 20, max: 0.35, seed: 2, dirs: 16 },
+  // 보스·엘리트·라이벌 공격(2026-11-28): 적 탄환 bshot(톱니 원반, 꼬리는 잘라 내고 게임이 도트 꼬리를 그림), 범위 공격 터짐 mana_*(색 계열),
+  // 보스 내려찍기·분노 bslam(어둠 폭발), 경고 광선 beam_r(빨강, 보라·하늘색은 beam_v·beam_c), 플레이어가 맞을 때 phit
+  bshot: { id: "projectiles/energy-disc", o: { palette: ["#3a0a14", "#8a1424", "#c8243a", "#ff3b6b", "#ff7a9a", "#ffd0dc", "#ffffff"] }, fps: 20, seed: 5, clip: [-16, -16, 16, 16], keep: true },
+  bslam: { id: "shadow/dark-explosion", o: { palette: BOSS }, fps: 15, from: 0.55, max: 1.2, seed: 6 },
+  mana_r: { id: "arcane/mana-burst", o: { palette: BOSS }, fps: 15, from: 0.25, max: 1.3, seed: 9 },
+  mana_y: { id: "arcane/mana-burst", o: { palette: GOLD }, fps: 15, from: 0.25, max: 1.3, seed: 9 },
+  mana_c: { id: "arcane/mana-burst", o: { palette: CYAN }, fps: 15, from: 0.25, max: 1.3, seed: 9 },
+  mana_v: { id: "arcane/mana-burst", o: { palette: VIOLET }, fps: 15, from: 0.25, max: 1.3, seed: 9 },
+  beam_r: { id: "arcane/arcane-beam", o: { palette: BOSS }, fps: 20, max: 0.35, seed: 10 },
+  phit: { id: "impacts/hit-spark", o: { palette: RED, height: 0, aim: 0 }, fps: 24, max: 0.32, seed: 4 },
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
 
@@ -121,6 +134,7 @@ async function bake(key, s) {
     // 마지막 몇 프레임은 알파를 줄여 뚝 끊기지 않게(원본이 더 길게 사라지는 효과를 잘라 쓸 때, keep이면 그대로 — 반복용)
     const tail = n - i; if (!s.keep && tail <= 2 && meta.duration > (s.max ?? 99)) for (let j = 3; j < px.length; j += 4) px[j] = Math.round(px[j] * (tail === 2 ? 0.6 : 0.3));
     for (let j = 3; j < px.length; j += 4) if (px[j] < 24) px[j] = 0; // 거의 안 보이는 빛 번짐은 버림(도트 느낌, 용량)
+    if (s.clip) { const [cx0, cy0, cx1, cy1] = s.clip; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x - OX < cx0 || x - OX > cx1 || y - OY < cy0 || y - OY > cy1) px[(y * W + x) * 4 + 3] = 0; } // clip: 원점 기준 [x0,y0,x1,y1] 밖은 버림(꼬리 등)
     frames.push(px);
   }
   }

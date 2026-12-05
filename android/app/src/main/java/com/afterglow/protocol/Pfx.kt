@@ -21,10 +21,11 @@ fun loadPfx(o: JSONObject) {
     }
 }
 /** k 효과를 (x,y)에 재생: 원점은 효과의 바닥(발밑), sc 배율(정수), fl 좌우 뒤집기, dk 방향 번호(여러 방향으로 구운 효과), fp 플레이어를 따라감 */
-fun pfx(k: String, x: Double, y: Double, sc: Double = 1.0, fl: Boolean = false, dk: Int = 0, fp: Boolean = false) {
-    if (Sn == null || FX < 1 || !PFXD.containsKey(k)) return
+fun pfx(k: String, x: Double, y: Double, sc: Double = 1.0, fl: Boolean = false, dk: Int = 0, fp: Boolean = false): Boolean {
+    if (Sn == null || FX < 1 || !PFXD.containsKey(k)) return false
     if (S.px.size >= PXC) S.px.removeAt(0)
     S.px.add(Px(k, x, y, sc, if (fl) -1.0 else 1.0, dk, fp))
+    return true
 }
 /** 칼날 베기(위에서 본 pixelfx 초승달, 16방향, 웹판 pSlash와 같음): 따뜻한 색 무기는 slash, 차가운 색·흰색은 slash_c. 못 그리면 false(옛 부채꼴로) */
 fun pSlash(a: Double, r: Double, c: String): Boolean {
@@ -55,8 +56,8 @@ fun drawPfx(g: G) { for (p in S.px) { if (p.rot != null) pfxBeam(g, p) else pfxD
 const val BMX = 15.0
 const val BMY = -24.0
 const val BML = 168.0
-fun pBeam(x: Double, y: Double, a: Double, len: Double, w: Double, c: String): Boolean {
-    val k = "beam_" + when (pHue(c)) { 'v' -> "v"; 'y' -> "y"; else -> "c" }
+fun pBeam(x: Double, y: Double, a: Double, len: Double, w: Double, c: String, en: Boolean = false): Boolean {
+    val k = "beam_" + when (pHue(c)) { 'v' -> "v"; 'y' -> if (en) "r" else "y"; else -> "c" }
     if (Sn == null || FX < 1 || !PFXD.containsKey(k)) return false
     if (S.px.size >= PXC) S.px.removeAt(0)
     S.px.add(Px(k, x, y, Math.max(1.0, Math.round(w / 7).toDouble()), 1.0, 0, false, a, len / BML))
@@ -77,6 +78,17 @@ fun pHue(c: String): Char {
     val r = f[0]; val gg = f[1]; val b = f[2]
     return if (gg > r + 20 && gg > b) 'g' else if (r > gg + 20 && b > gg + 20) 'v' else if (r > b + 20) 'y' else 'c'
 }
+// ===== 적 공격 pixelfx (웹판과 같음, 2026-11-28): 보스·엘리트·라이벌의 범위 공격·광선·탄환·내려찍기 =====
+/** 범위 공격 색 계열: r 주황빨강, y 노랑, c 차가운·흰색, v 보라 */
+fun eHue(c: String): Char {
+    val h = pHue(c); val t = c.removePrefix("#")
+    val gv = if (t.length == 3) ("" + t[1] + t[1]).toInt(16) else t.substring(2, 4).toInt(16)
+    return if (h == 'y') (if (gv >= 190) 'y' else 'r') else if (h == 'v') 'v' else 'c'
+}
+/** 범위 공격 터짐 mana_*: 크기 r/50배, 그림 중심이 원점보다 32 위라 그만큼 내려 그린다 */
+fun pBlast(x: Double, y: Double, r: Double, c: String): Boolean { val sc = Math.max(1.0, Math.round(r / 50).toDouble()); return pfx("mana_" + eHue(c), x, y + 32 * sc, sc) }
+/** 보스 내려찍기·분노: 어둠 폭발 bslam(중심이 원점보다 55 위), sc배 */
+fun pSlam(x: Double, y: Double, sc: Double): Boolean = pfx("bslam", x, y + 55 * sc, sc)
 /** 서리 표식: 맞은 적 자리에 눈송이 터짐(같은 적은 0.35초에 한 번) */
 fun pSnow(e: En) { if (e.dead || e.pfs > S.t) return; e.pfs = S.t + .35; pfx("snow", e.x, e.y + 51) }
 

@@ -272,6 +272,24 @@ private fun drawBug(g: G) {
 }
 /** 적 탄환 그림: 크기 7가지를 한 번만 그려 두고 붙인다 (탄환이 많은 2·3페이지에서 원 3번 그리기 → 그림 1장) */
 private val EPC = HashMap<Int, Spr>()
+/** 적 탄환(웹판 drawEp): 빙글 도는 톱니 원반 bshot + 진행 반대쪽 도트 꼬리 3칸. 독침 사수 침(m)·이펙트 끔·그림 없음은 옛 분홍 구슬 */
+private val EPT = arrayOf(doubleArrayOf(.6, 14.0, 6.0), doubleArrayOf(.35, 20.0, 4.0), doubleArrayOf(.15, 26.0, 2.0))
+private fun drawEp(g: G) {
+    val ok = FX >= 1 && PFXD.containsKey("bshot")
+    if (ok) {
+        g.fillStyle = "#ff3b6b"
+        for (t in EPT) {
+            g.globalAlpha = t[0]; g.beginPath(); val k = t[1]; val z = t[2]
+            for (q in S.ep) { if (q.m) continue; val v = Math.max(1e-9, hyp(q.vx, q.vy)); g.rect(px2(q.x - q.vx / v * k - z / 2), px2(q.y - q.vy / v * k - z / 2), z, z) }
+            g.fill()
+        }
+        g.globalAlpha = 1.0
+    }
+    for (q in S.ep) {
+        if (ok && !q.m && pfxDraw(g, "bshot", q.x, q.y, 1.0, false, 0, S.t + q.ph, true)) continue
+        val s = epSpr(Math.round((7 + sin(S.t * 18 + q.x) * 1.2) * 4).toInt()); g.drawImage(s, rd(q.x - s.w / 2), rd(q.y - s.h / 2))
+    }
+}
 private fun epSpr(ri: Int): Spr = EPC.getOrPut(ri) {
     val r = ri / 4.0; val R = r + 7; val sz = Math.ceil(R * 2 + 4).toInt(); val c = sz / 2.0
     val b = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888); val cg = G(Canvas(b))
@@ -750,9 +768,10 @@ fun draw(g: G) {
     val bo = S.bo
     if (bo != null && !bo.dead) for (o in S.os) for (i in 0 until 4) {
         val an = o.a + i * 1.571; val x = bo.x + cos(an) * 85; val y = bo.y + sin(an) * 85
+        if (FX >= 1 && pfxDraw(g, "bshot", x, y, 1.0, false, 0, S.t + i * .13, true)) continue
         g.fillStyle = "#ff3b6b"; g.fillRect(x - 6, y - 6, 12.0, 12.0); g.strokeStyle = "#ffffff"; g.lineWidth = 2.0; g.strokeRect(x - 6, y - 6, 12.0, 12.0)
     }
-    for (q in S.ep) { val s = epSpr(Math.round((7 + sin(S.t * 18 + q.x) * 1.2) * 4).toInt()); g.drawImage(s, rd(q.x - s.w / 2), rd(q.y - s.h / 2)) }
+    drawEp(g)
     g.restore()
     mk(4)
     if (S.pg == 2) drawCracks(g)
