@@ -477,18 +477,48 @@ private val BGK = object : LinkedHashMap<Long, BgChunk>(64, .75f, true) {
     }
 }
 private var bgLim = 48
+// 새 바닥(2026-12-05, tools/art/floor.mjs): PFX floor 32×32 타일(칸 = 종류×8 + 변형), floor_g 회로·수정 빛 번짐(칸 = (종류−2)×8 + 변형).
+// 판: 2×2칸 묶음마다 나누기 6가지 중 하나(해시) → 1~2칸 크기 판이 섞인 포장 바닥. 웹판 SLB/SLW/slabs/floorSeams와 같음
+private val SLB = listOf(
+    listOf(intArrayOf(0, 0, 2, 2)),
+    listOf(intArrayOf(0, 0, 2, 1), intArrayOf(0, 1, 2, 1)),
+    listOf(intArrayOf(0, 0, 1, 2), intArrayOf(1, 0, 1, 2)),
+    listOf(intArrayOf(0, 0, 2, 1), intArrayOf(0, 1, 1, 1), intArrayOf(1, 1, 1, 1)),
+    listOf(intArrayOf(0, 0, 1, 2), intArrayOf(1, 0, 1, 1), intArrayOf(1, 1, 1, 1)),
+    listOf(intArrayOf(0, 0, 1, 1), intArrayOf(1, 0, 1, 1), intArrayOf(0, 1, 1, 1), intArrayOf(1, 1, 1, 1)))
+private val SLW = intArrayOf(0, 0, 0, 1, 1, 2, 2, 3, 4, 5)
+fun slabs(bx: Int, by: Int) = SLB[SLW[(hsh(bx * 7 + 3, by * 13 + 5) % 10).toInt()]]
+/** 덩어리(cx,cy)의 판마다 옅은 밝기 차이 + 이음매: 왼쪽·위 잉크 선, 그 안쪽 밝은 턱, 오른쪽·아래 그림자(빛은 왼쪽 위에서) */
+private fun floorSeams(x: G, cx: Int, cy: Int) {
+    for (by in 0 until 4) for (bx in 0 until 4) {
+        val gx = cx * 4 + bx; val gy = cy * 4 + by
+        for (q in slabs(gx, gy)) {
+            val a = q[0]; val b = q[1]
+            val X = ((bx * 2 + a) * 32).toDouble(); val Y = ((by * 2 + b) * 32).toDouble(); val Wp = q[2] * 32.0; val Hp = q[3] * 32.0
+            val v = (hsh(gx * 31 + a, gy * 17 + b) and 3L).toInt()
+            if (v == 1 || v == 2) { x.fillStyle = if (v == 1) "rgba(120,140,255,.035)" else "rgba(0,0,0,.12)"; x.fillRect(X, Y, Wp, Hp) }
+            x.fillStyle = "#10152c"; x.fillRect(X + 1, Y + Hp - 1, Wp - 1, 1.0); x.fillRect(X + Wp - 1, Y + 1, 1.0, Hp - 1)
+            x.fillStyle = "#080a17"; x.fillRect(X, Y, Wp, 1.0); x.fillRect(X, Y, 1.0, Hp)
+            x.fillStyle = "#20284d"; x.fillRect(X + 1, Y + 1, Wp - 2, 1.0); x.fillRect(X + 1, Y + 1, 1.0, Hp - 2)
+        }
+    }
+}
 private fun bgChunk(cx: Int, cy: Int): BgChunk {
     val key = (cx.toLong() shl 32) or (cy.toLong() and 0xffffffffL)
     BGK[key]?.let { return it }
     val b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
-    val cg = G(Canvas(b)); val gl = ArrayList<LongArray>()
+    val cg = G(Canvas(b)); val gl = ArrayList<LongArray>(); val D = PFXD["floor"]
     for (j in 0 until 8) for (i in 0 until 8) {
         val tx = cx * 8 + i; val ty = cy * 8 + j
         val h = hsh(tx, ty); val r = (h % 100).toInt()
-        val k = if (r < 68) 0 else if (r < 80) 5 else if (r < 88) 1 else if (r < 94) 2 else if (r < 98) 4 else 3
-        cg.drawImage(TL[k][((h shr 8) and 3).toInt()], i * 32.0, j * 32.0, 32.0, 32.0)
+        // 새 바닥 비율: 맨바닥 77%, 금 10%, 판 6%, 회로 4%, 돌 2%, 수정 1%(예전 타일은 68·8·12·6·4·2%)
+        val k = if (D != null) (if (r < 77) 0 else if (r < 87) 1 else if (r < 93) 5 else if (r < 97) 2 else if (r < 99) 4 else 3)
+            else if (r < 68) 0 else if (r < 80) 5 else if (r < 88) 1 else if (r < 94) 2 else if (r < 98) 4 else 3
+        if (D != null) { val n = k * 8 + ((h shr 8) and 7L).toInt(); cg.drawImage(D.s, ((n % D.c) * D.w).toDouble(), ((n / D.c) * D.h).toDouble(), 32.0, 32.0, i * 32.0, j * 32.0, 32.0, 32.0) }
+        else cg.drawImage(TL[k][((h shr 8) and 3).toInt()], i * 32.0, j * 32.0, 32.0, 32.0)
         if (k == 2 || k == 3) gl.add(longArrayOf(tx.toLong(), ty.toLong(), k.toLong(), h))
     }
+    if (D != null) floorSeams(cg, cx, cy)
     cg.fillStyle = TINT[(hsh(cx, cy) and 3).toInt()]; cg.fillRect(0.0, 0.0, 256.0, 256.0)
     b.setHasAlpha(false) // 불투명 → 덮어 그리기가 빨라짐
     val c = BgChunk(Spr(b), gl); BGK[key] = c
@@ -508,7 +538,14 @@ private fun drawBG(g: G, cm: DoubleArray) {
     }
     if (S.pg == 2 || S.pg >= 4) { g.fillStyle = if (S.pg >= 4) "rgba(0,30,80,.42)" else "rgba(60,0,100,.38)"; g.fillRect(x0 * 32.0, y0 * 32.0, (x1 - x0 + 1) * 32.0, (y1 - y0 + 1) * 32.0) }
     g.lighter = true
+    val GD = PFXD["floor_g"]
     for (q in gl) {
+        if (GD != null) { // 회로·수정 빛 번짐 그림을 맥동
+            val n = ((q[2] - 2) * 8 + ((q[3] shr 8) and 7L)).toInt()
+            g.globalAlpha = .42 + .2 * sin(S.t * 2 + q[3] % 7)
+            g.drawImage(GD.s, ((n % GD.c) * GD.w).toDouble(), ((n / GD.c) * GD.h).toDouble(), GD.w.toDouble(), GD.h.toDouble(), q[0] * 32.0 - GD.ox, q[1] * 32.0 - GD.oy, GD.w.toDouble(), GD.h.toDouble())
+            continue
+        }
         g.fillStyle = if (q[2] == 2L) "#ffaa3c" else "#5adcff"
         g.globalAlpha = .05 + .04 * sin(S.t * 2 + q[3] % 7)
         g.fillRect(q[0] * 32.0 - 8, q[1] * 32.0 - 8, 48.0, 48.0)
