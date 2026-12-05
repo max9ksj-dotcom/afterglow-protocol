@@ -31,7 +31,7 @@ class En(val k: String) {
     var tl = 0.0; var dx = 0.0; var dy = 0.0; var tr: Double? = null; var rg = false; var na = 0; var lp: String? = null; var sm = 0.0
     var php: Int? = null; var dmf = 1.0; var sm2 = 0.0; var tp: Double? = null; var cast = 0; var cw: String? = null
     var wl: List<String>? = null; var cid: String? = null; var rd: String? = null; var dcv = 12.0; var ax: Int? = null
-    var hid = false; var pft = 0.0; var pfs = 0.0; var en: String? = null; var ec = 0.0; var sh = 0.0; var pst = 0; var cc = 0; var ds = false; var bag = ArrayList<String>(); var bgr = false
+    var hid = false; var fd = 1.0; var pft = 0.0; var pfs = 0.0; var en: String? = null; var ec = 0.0; var sh = 0.0; var pst = 0; var cc = 0; var ds = false; var bag = ArrayList<String>(); var bgr = false
 }
 class Pl {
     var x = 0.0; var y = 0.0; var hp = 100.0; var mh = 100.0; var mh0 = 100.0; var xp = 0.0; var lv = 1; var nx = 8.0; var inv = 0.0

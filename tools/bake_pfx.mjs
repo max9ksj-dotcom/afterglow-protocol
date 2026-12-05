@@ -35,6 +35,36 @@ const HEROES = {
   nova: [{ o: "#1a1030", h: "#4a2c7a", H: "#8a5ac8", v: "#99eeff", V: "#e8fbff", a: "#c77dff", A: "#7a3ab0", w: "#fff", g: "#4a3a6a" }, "crown", "#e0b0ff"],
   ember: [{ o: "#2a0e0e", h: "#5a2020", H: "#a04040", v: "#ffb347", V: "#ffe9b0", a: "#e8452a", A: "#9a2010", w: "#fff", g: "#4a2a2a" }, "horns", "#ff5a3a"],
 };
+// 몬스터·엘리트·보스(tools/art/mon.mjs, 2026-12-05): 색은 게임 MON.p(일반)·ELD.q(엘리트)·BSP·HBP와 같음.
+// m_<종류> 일반(배율 1.15, mini 0.63, tank 1.2), e_<종류> 엘리트(1.5배, tank 2.1배), b_beast 잔광 거수, b_error ERROR.exe. 게임의 ESH가 기준 배율을 정함
+const MONP = {
+  crawl: { o: "#1a0a14", d: "#3a0a16", A: "#7a1a28", m: "#a8243a", r: "#d8384a", R: "#ff7080", h: "#ffd0d4", w: "#ffe14a", f: "#fff4e0" },
+  charge: { o: "#1a0c06", d: "#3a1a08", A: "#6a3a1a", m: "#94532a", r: "#b86a3a", R: "#e0a070", h: "#ffe0b8", w: "#fff1d8" },
+  split: { o: "#0a1e10", A: "#2a8a3a", r: "#5fd04a", R: "#a8f080", h: "#effff0", G: "#d8ff6a", w: "#ffffff" },
+  spit: { o: "#1a0a22", A: "#6a2a88", r: "#b04ad0", R: "#e08af8", h: "#ffe0ff", e: "#ff3ac0", y: "#ffe14a" },
+  bomb: { o: "#0e1020", A: "#2f3354", r: "#59608f", R: "#8a93c8", h: "#dfe4ff", w: "#ff4a3a", y: "#ffaa33", f: "#ffffff", F: "#ff7a2a" },
+  tank: { o: "#0c1420", d: "#22344a", A: "#3a5068", r: "#6a8aa8", R: "#a8c4dc", h: "#eef6ff", y: "#ffd24a" },
+  worm: { o: "#4a1f2e", d: "#6a2a40", A: "#a84a62", r: "#d9778a", R: "#f4a3b0", h: "#ffd0d8", k: "#111111", y: "#f0b090" },
+};
+MONP.mini = MONP.split;
+const ELQ = {
+  crawl: { o: "#1a0a14", d: "#3a0a16", A: "#6a1222", m: "#9e1c30", r: "#c8283e", R: "#ff6a7a", h: "#ffc8d0", w: "#ffe14a", y: "#ffd24a", Y: "#fff2b0", f: "#fff4e0" },
+  split: { o: "#06201a", A: "#16614f", r: "#2bb59a", R: "#8ff5dd", h: "#e8fff8", w: "#ffffff", G: "#d8ff6a", Y: "#ffffc0", y: "#ffd24a" },
+  charge: { o: "#1a0804", d: "#3a1206", A: "#5c1d08", m: "#8a3010", r: "#c24a1a", R: "#ff9a5a", h: "#ffd8b0", w: "#fff1d8", y: "#ffd24a" },
+  spit: { o: "#140826", A: "#3a106a", r: "#7a2bd0", R: "#c69aff", h: "#efe0ff", e: "#ff3ac0", y: "#ffd24a" },
+  bomb: { o: "#1a0606", A: "#3a0808", r: "#8a1a1a", R: "#ff6a3a", h: "#ffc0a0", w: "#ffe14a", y: "#ffd24a", f: "#ffffff", F: "#ff7a2a" },
+  tank: { o: "#0a1420", d: "#14202c", A: "#1c2c3a", r: "#3c5a70", R: "#9ec8e8", h: "#e8f6ff", y: "#ffd24a" },
+  worm: { o: "#1a0a30", d: "#2a1050", A: "#5a2a9a", r: "#8a4ad0", R: "#d9b3ff", h: "#f0e0ff", k: "#ff3355", y: "#ffd24a" },
+};
+const BSP = { o: "#140814", d: "#2a0612", A: "#4d1424", r: "#8a2b3d", R: "#c4506a", h: "#f2a0b4", g: "#ff7a3a", G: "#ffe9a8", y: "#ffd24a", m: "#e6d5bf", M: "#8c7a66" };
+const HBP = { o: "#0a0614", d: "#1a0a2e", A: "#3a1460", r: "#6a2a9a", R: "#a04ad8", h: "#e0a0ff", s: "#0b1a26", c: "#3bf4ff", C: "#c8ffff", m: "#ff3b9b", M: "#ffb0d8", w: "#ffffff", y: "#ffd24a" };
+const monFx = (kind, pal, sc, el) => { const per = kind === "tank" || kind === "worm" ? 0.8 : 0.6; return { file: "art/mon.mjs", o: { kind, pal, sc, el, per }, fps: 10, max: per, keep: true, colors: 48 }; };
+const MONS = {
+  ...Object.fromEntries(Object.entries(MONP).map(([k, p]) => ["m_" + k, monFx(k, p, k === "mini" ? 0.63 : k === "tank" ? 1.2 : 1.15, 0)])),
+  ...Object.fromEntries(Object.entries(ELQ).map(([k, p]) => ["e_" + k, monFx(k, p, k === "tank" ? 2.4 : 1.72, 1)])),
+  b_beast: { file: "art/mon.mjs", o: { kind: "beast", pal: BSP, sc: 1.5, per: 1 }, fps: 8, max: 1, keep: true, colors: 48 },
+  b_error: { file: "art/mon.mjs", o: { kind: "error", pal: HBP, sc: 1.5, per: 1 }, fps: 8, max: 1, keep: true, colors: 48 },
+};
 const KILL = { // 처치 연기: 몬스터 색 계열
   red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
   brown: ["#1a0c06", "#3a1a08", "#6a3a1a", "#94532a", "#b86a3a", "#e0a070", "#ffe0b8"],
@@ -84,6 +114,7 @@ export const FX = {
   beam_r: { id: "arcane/arcane-beam", o: { palette: BOSS }, fps: 20, max: 0.35, seed: 10 },
   phit: { id: "impacts/hit-spark", o: { palette: RED, height: 0, aim: 0 }, fps: 24, max: 0.32, seed: 4 },
   ...Object.fromEntries(Object.entries(HEROES).flatMap(([id, [pal, acc, ac]]) => [["idle", "i", 0.8], ["walk", "w", 0.6]].map(([mode, k, max]) => ["pc_" + id + "_" + k, { file: "art/hero.mjs", o: { pal, acc, ac, mode }, fps: 10, max, keep: true, colors: 48 }]))),
+  ...MONS,
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
 

@@ -29,6 +29,15 @@ export function libFor(core) {
       const nz = Math.sqrt(Math.max(0, 1 - (d / r) ** 2));
       return [q.z + nz * r, ex / r, ey / r, nz, s];
     }
+    if (q.t === "b") { // 정면 상자(모니터 등): 중심 x,y, 반폭 w·반높이 h, 가장자리 경사 bev, 모서리 둥글기 rr, 두께 rz
+      const dx = Math.abs(x - q.x), dy = Math.abs(y - q.y);
+      if (dx > q.w || dy > q.h) return null;
+      const ex = q.w - dx, ey = q.h - dy, rr = q.rr ?? 0, bv = q.bev ?? 1.5;
+      if (ex < rr && ey < rr && Math.hypot(rr - ex, rr - ey) > rr) return null;
+      const nx = ex < bv ? Math.sign(x - q.x) * (1 - ex / bv) : 0, ny = ey < bv ? Math.sign(y - q.y) * (1 - ey / bv) : 0;
+      const nz = Math.sqrt(Math.max(0.08, 1 - Math.min(1, nx * nx + ny * ny) * 0.9));
+      return [q.z + (q.rz ?? 2) * nz, nx, ny, nz, 0];
+    }
     return null;
   }
   // 명암 → 램프 칸 (딱 끊어지는 단계). gloss면 반짝임 칸까지 쓴다
@@ -86,5 +95,24 @@ export function libFor(core) {
     for (const q of parts) if (q.emit) { const [c, k, r] = q.emit; p.glow(q.t === "e" ? q.x : (q.ax + q.bx) / 2, q.t === "e" ? q.y : (q.ay + q.by) / 2, r, H(c), k); }
     return { col: out, pid, W, H: Hh };
   }
-  return { ramp5, render, hit, N, H };
+  // 조각 전체를 SC배(모양은 그대로, 픽셀 수만 바꿈). paint는 원래 좌표로 불린다
+  function scale(parts, SC) {
+    const k = (v) => (v == null ? v : v * SC);
+    return parts.map((q) => ({ ...q, x: k(q.x), y: k(q.y), rx: k(q.rx), ry: k(q.ry), rz: k(q.rz), ax: k(q.ax), ay: k(q.ay), bx: k(q.bx), by: k(q.by), r: k(q.r), r1: k(q.r1),
+      w: k(q.w), h: k(q.h), bev: k(q.bev), rr: k(q.rr), z: q.z * SC,
+      paint: q.paint && ((x, y, h, ti) => q.paint(x / SC, y / SC, h, ti)), emit: q.emit && [q.emit[0], q.emit[1], q.emit[2] * SC] }));
+  }
+  // 조각들을 다 담는 상자 [x0,y0,x1,y1] (+외곽선 여백)
+  function bbox(parts, pad = 2) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    const add = (x, y, rx, ry) => { x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); y0 = Math.min(y0, y - ry); y1 = Math.max(y1, y + ry); };
+    for (const q of parts) {
+      if (q.z <= -50) continue;
+      if (q.t === "e") add(q.x, q.y, q.rx, q.ry);
+      else if (q.t === "c") { const r = Math.max(q.r, q.r1 ?? q.r); add(q.ax, q.ay, r, r); add(q.bx, q.by, r, r); }
+      else if (q.t === "b") add(q.x, q.y, q.w, q.h);
+    }
+    return [Math.floor(x0) - pad, Math.floor(y0) - pad, Math.ceil(x1) + pad, Math.ceil(y1) + pad];
+  }
+  return { ramp5, render, hit, N, H, scale, bbox };
 }

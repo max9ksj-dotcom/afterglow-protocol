@@ -105,6 +105,58 @@ fun sprDraw(g: G, k: String, x: Double, y: Double, fl: Boolean, t: Double, src: 
     g.save(); g.translate(Math.round(x).toDouble(), Math.round(y).toDouble()); if (fl) g.scale(-1.0, 1.0)
     g.drawImage(src ?: D.s, sx.toDouble(), sy.toDouble(), W.toDouble(), H.toDouble(), (-D.ox - p).toDouble(), (-D.oy - p).toDouble(), W.toDouble(), H.toDouble()); g.restore()
 }
+// ===== 적 그림 시트(2026-12-05, tools/art/mon.mjs). 웹판 ESH/shOf/eLook/eFace/rvSheet/shDraw/shCenter와 같음 =====
+class ShD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val c: Int, val fps: Double)
+/** 시트 묶음: D 크기·원점, n 보통, w 흰색판(맞음), f 얼음색(느려짐), bs 기준 배율(e.sc가 이 값이면 1배) */
+class Sh(val D: ShD, val n: Spr, val w: Spr, val f: Spr, val bs: Double)
+/** 그림 이름(e.c) → PFX 시트, 기준 배율. 엘리트 지렁이는 E_bat */
+val ESH = mapOf("crawl" to Pair("m_crawl", 2.0), "charge" to Pair("m_charge", 2.0), "split" to Pair("m_split", 2.0), "mini" to Pair("m_mini", 1.0),
+    "spit" to Pair("m_spit", 2.0), "bomb" to Pair("m_bomb", 2.0), "tank" to Pair("m_tank", 2.0), "bat" to Pair("m_worm", 2.0), "boss" to Pair("b_beast", 3.0),
+    "hboss" to Pair("b_error", 4.0), "E_crawl" to Pair("e_crawl", 3.0), "E_split" to Pair("e_split", 3.0), "E_charge" to Pair("e_charge", 3.0),
+    "E_spit" to Pair("e_spit", 3.0), "E_bomb" to Pair("e_bomb", 3.0), "E_tank" to Pair("e_tank", 4.0), "E_bat" to Pair("e_worm", 3.0))
+private val ESC = HashMap<String, Sh>()
+fun shOf(k: String, bs: Double): Sh? {
+    ESC[k]?.let { return it }
+    val D = PFXD[k] ?: return null
+    return Sh(ShD(D.w, D.h, D.ox, D.oy, D.n, D.c, D.fps), D.s, pfxWhite(k) ?: D.s, tintC(D.s, "#9ef", .55), bs).also { ESC[k] = it }
+}
+fun eLook(e: En): Sh? {
+    if (e.k == "rival") return rvSheet(e.cid ?: S.rivalId ?: return null)
+    val q = ESH[if (e.k == "bat" && e.el) "E_bat" else e.c] ?: return null
+    return shOf(q.first, q.second)
+}
+/** 적이 플레이어 쪽을 보게(그림은 오른쪽을 봄): 가로 차이 6px 넘게 바뀌어야 돌아섬 */
+fun eFace(e: En): Double { val d = P.x - e.x; if (d < -6) e.fd = -1.0 else if (d > 6) e.fd = 1.0; return e.fd }
+/** 3페이지 ERROR_CLONE·거울 층: 캐릭터 걷기 시트를 칸마다 '오염된 복제'(cloneSpr, 사방 2px 넓어짐)로 바꾼 시트, 2배로 그림 */
+private val RVS = HashMap<String, Sh>()
+fun rvSheet(id: String): Sh? {
+    RVS[id]?.let { return it }
+    val D = PFXD["pc_${id}_w"] ?: return null
+    val W = D.w + 4; val H = D.h + 4
+    val b = Bitmap.createBitmap(W * D.c, H * ((D.n + D.c - 1) / D.c), Bitmap.Config.ARGB_8888)
+    val cv = Canvas(b); val p = Paint().apply { isFilterBitmap = false }; val dr = Rect()
+    for (i in 0 until D.n) {
+        val cl = cloneSpr(Spr(Bitmap.createBitmap(D.s.b, (i % D.c) * D.w, (i / D.c) * D.h, D.w, D.h)))
+        val dx = (i % D.c) * W; val dy = (i / D.c) * H; dr.set(dx, dy, dx + W, dy + H); cv.drawBitmap(cl.b, null, dr, p)
+    }
+    val s = Spr(b)
+    return Sh(ShD(W, H, D.ox + 2, D.oy + 2, D.n, D.c, D.fps), s, tintC(s, "#fff", 1.0), s, 2.5).also { RVS[id] = it }
+}
+/** 시트 L(그림 im)의 t초 장면을 원점이 지금 좌표의 (0,0)에 오게 m배로. fl 좌우 뒤집기, gl>0이면 가로 8조각이 ±gl/2 칸씩 어긋나는 글리치 */
+fun shDraw(g: G, L: ShD, im: Spr, m: Double, fl: Boolean, t: Double, gl: Double) {
+    val i = ((Math.floor(t * L.fps).toInt() % L.n) + L.n) % L.n; val sx = ((i % L.c) * L.w).toDouble(); val sy = ((i / L.c) * L.h).toDouble()
+    val w = L.w.toDouble(); val h = L.h.toDouble()
+    g.save(); g.scale(if (fl) -m else m, m)
+    if (gl > 0) {
+        val n = 8; val sh = h / n
+        for (j in 0 until n) { val dx = if (rnd() < .22) Math.round((rnd() - .5) * gl).toDouble() else 0.0; g.drawImage(im, sx, sy + j * sh, w, sh, -L.ox + dx, -L.oy + j * sh, w, sh) }
+    } else g.drawImage(im, sx, sy, w, h, -L.ox.toDouble(), -L.oy.toDouble(), w, h)
+    g.restore()
+}
+/** 첫 장면을 가운데가 (x,y)에 오게 m배로 (컷신용) */
+fun shCenter(g: G, L: Sh, x: Double, y: Double, m: Double) {
+    g.save(); g.translate(Math.round(x + (L.D.ox - L.D.w / 2.0) * m).toDouble(), Math.round(y + (L.D.oy - L.D.h / 2.0) * m).toDouble()); shDraw(g, L.D, L.n, m, false, 0.0, 0.0); g.restore()
+}
 /** 각도 → 16방향 번호 */
 fun pDir(a: Double) = ((Math.round(a / (Math.PI / 8)) % 16 + 16) % 16).toInt()
 /** 색 → 계열: y 따뜻한, g 초록, c 차가운, v 보라 (웹판 pHue) */

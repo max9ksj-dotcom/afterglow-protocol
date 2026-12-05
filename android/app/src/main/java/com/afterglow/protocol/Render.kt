@@ -327,8 +327,11 @@ private fun drawTf(g: G) {
         val a1 = ES["hboss"]!!.n; val cs = S.rcs
         g.globalAlpha = a; g.textAlign = "center"; g.font(fs, true); g.fillStyle = "#10152a"; g.strokeStyle = "#ffffff"; g.lineWidth = 6.0
         g.strokeText("PAGE 3", W / 2, H * .4); g.fillText("PAGE 3", W / 2, H * .4); g.fit("버그를 걷어내고 원래의 세계로 — ERROR_CLONE", W - 16, rd(fs * .4), false, 10.0); g.fillText("버그를 걷어내고 원래의 세계로 — ERROR_CLONE", W / 2, H * .4 + fs * .7)
-        g.globalAlpha = a * (1 - m); g.drawImage(a1, W / 2 - a1.w * 2, H * .64 - a1.h * 2, a1.w * 4, a1.h * 4)
-        if (cs != null) { g.globalAlpha = a * m; g.drawImage(cs, W / 2 - cs.w * 2.5, H * .64 - cs.h * 2.5, cs.w * 5, cs.h * 5) }
+        val L1 = shOf("b_error", 4.0); val L2 = S.rivalId?.let { rvSheet(it) }
+        g.globalAlpha = a * (1 - m)
+        if (L1 != null) shCenter(g, L1, W / 2, H * .64, 1.0) else g.drawImage(a1, W / 2 - a1.w * 2, H * .64 - a1.h * 2, a1.w * 4, a1.h * 4)
+        if (L2 != null) { g.globalAlpha = a * m; shCenter(g, L2, W / 2, H * .64, 2.0) }
+        else if (cs != null) { g.globalAlpha = a * m; g.drawImage(cs, W / 2 - cs.w * 2.5, H * .64 - cs.h * 2.5, cs.w * 5, cs.h * 5) }
     }
     g.restore()
 }
@@ -434,6 +437,12 @@ private fun drawWorm(g: G, e: En) {
     val axis = e.ax!!
     val sg = if (axis == 0) (if (dx < 0) -1 else 1) else (if (dy < 0) -1 else 1)
     val fl0 = e.fl > 0; val sl = e.sl > 0; val t = S.t * 9 + e.ph
+    val lk = eLook(e)
+    if (lk != null) {
+        g.save(); g.translate(rd(e.x), rd(e.y))
+        wm.setValues(if (axis == 0) floatArrayOf(sg.toFloat(), 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f) else floatArrayOf(0f, 1f, 0f, sg.toFloat(), 0f, 0f, 0f, 0f, 1f))
+        g.c.concat(wm); shDraw(g, lk.D, if (fl0) lk.w else if (sl) lk.f else lk.n, e.sc / lk.bs, false, S.t + e.ph, 0.0); g.restore(); return
+    }
     val k = Math.floor((((t / 6.283) % 1) + 1) % 1 * WFR).toInt() % WFR
     val f = wormFrame(sc, if (fl0) 1 else if (sl) 2 else 0, k, if (e.el) 1 else 0)
     g.save(); g.translate(rd(e.x), rd(e.y))
@@ -619,12 +628,12 @@ fun draw(g: G) {
     val cvx = W / 2 / ZM + 240; val cvy = H / 2 / ZM + 240
     for (e in S.en) {
         if (e.hid || (!e.boss && (Math.abs(e.x - cm[0]) > cvx || Math.abs(e.y - cm[1]) > cvy))) continue // 화면 밖 적은 그리지 않음
-        val s = ES[e.c] ?: ES["crawl"]!!
-        val q = e.sq; val w = s.n.w * e.sc; val h = s.n.h * e.sc; val tel = e.st == 1 || e.tl > 0
+        val s = ES[e.c] ?: ES["crawl"]!!; val lk = eLook(e)
+        val q = e.sq; val w = if (lk != null) rd(lk.D.w * e.sc / lk.bs) else s.n.w * e.sc; val h = if (lk != null) rd(lk.D.h * e.sc / lk.bs) else s.n.h * e.sc; val tel = e.st == 1 || e.tl > 0
         val F = odd(S.t * (if (e.boss) 3 else 7) + e.ph)
         val white = e.fl > 0 || (tel && odd(S.t * 16))
         val im = if (white) (if (F) s.w2 else s.w) else if (e.sl > 0) (if (F) s.f2 else s.f) else (if (F) s.n2 else s.n)
-        val bb = if (e.k == "hboss") rd(sin(S.t * 2) * 6) else if (e.k == "bat") rd(sin(S.t * 14 + e.ph) * 3) else if (F && (e.k == "split" || e.k == "crawl")) -e.sc else 0.0
+        val bb = if (e.k == "hboss") rd(sin(S.t * 2) * 6) else if (e.k == "bat") rd(sin(S.t * 14 + e.ph) * 3) else if (lk == null && F && (e.k == "split" || e.k == "crawl")) -e.sc else 0.0
         if ((e.k == "charge" || e.k == "boss" || e.k == "rival") && e.st == 1) { g.strokeStyle = "rgba(255,80,60,.6)"; g.lineWidth = 2.0; g.line(e.x, e.y, e.x + e.dx * 220, e.y + e.dy * 220) }
         if (e.k == "boss" && e.rg) { g.save(); g.lighter = true; g.globalAlpha = .22 + .14 * sin(S.t * 10); g.fillStyle = "#ff3b3b"; g.circleFill(e.x, e.y, e.r * 1.9); g.restore() }
         if (e.k == "boss") {
@@ -641,7 +650,8 @@ fun draw(g: G) {
             g.translate(rd(e.x) + (if (S.pg >= 2 && e.k != "hboss" && rnd() < .1) rd((rnd() - .5) * 10) else 0.0),
                 rd(e.y + e.r + bb + (if (e === S.bo && S.cin > 1.4) -(S.cin - 1.4) / 1.2 * 320 else 0.0)))
             g.scale(1 + .35 * q, 1 - .3 * q)
-            if (e.k == "hboss" || e.k == "rival") {
+            if (lk != null) shDraw(g, lk.D, if (white) lk.w else if (e.sl > 0) lk.f else lk.n, e.sc / lk.bs, e.k != "hboss" && eFace(e) < 0, S.t + e.ph, if (e.k == "hboss" || e.k == "rival") 4 * lk.bs else 0.0)
+            else if (e.k == "hboss" || e.k == "rival") {
                 val n = 8; val sh = im.h / n
                 for (i in 0 until n) {
                     val dx = if (rnd() < .22) rd((rnd() - .5) * e.sc * 4) else 0.0
@@ -684,10 +694,13 @@ fun draw(g: G) {
     }
     g.globalAlpha = 1.0
     if (S.dc > 0 && S.bg) {
-        val s = if (S.pg >= 3 && S.bo?.k == "rival" && ES["rival"] != null) ES["rival"]!! else ES["boss"]!!
-        val w = s.n.w * 4; val h = s.n.h * 4; val u = 1 - S.dc / 2.4; val sh = h * (1 - .5 * u)
+        val rv = S.pg >= 3 && S.bo?.k == "rival"; val lk = if (rv) rvSheet(S.bo?.cid ?: S.rivalId ?: "kai") else shOf("b_beast", 3.0)
+        val s = if (rv && ES["rival"] != null) ES["rival"]!! else ES["boss"]!!
+        val w = s.n.w * 4; val h = s.n.h * 4; val u = 1 - S.dc / 2.4; val sh = h * (1 - .5 * u); val wf = odd(S.dc * 14)
         g.save(); g.translate(rd(S.bx + (rnd() - .5) * 8 * (1 - u)), rd(S.by + 40)); g.globalAlpha = Math.max(0.0, 1 - u * u)
-        g.drawImage(if (odd(S.dc * 14)) s.w else s.n, -w / 2, -sh, w, sh); g.restore(); g.globalAlpha = 1.0
+        if (lk != null) { g.scale(1.0, 1 - .5 * u); shDraw(g, lk.D, if (wf) lk.w else lk.n, if (rv) 2.0 else 1.0, false, 0.0, 0.0) }
+        else g.drawImage(if (wf) s.w else s.n, -w / 2, -sh, w, sh)
+        g.restore(); g.globalAlpha = 1.0
     }
     for (p in S.pr) {
         if (FX >= 1 && pfxDraw(g, "shot", p.x, p.y, 1.0, false, pDir(p.a), S.t + p.d * .01, true)) continue
