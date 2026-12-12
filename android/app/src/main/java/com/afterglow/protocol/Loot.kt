@@ -134,17 +134,22 @@ fun drawWo(g: G) {
             }
             val v = if (o.g) "d" else if (o.c > .75 && Math.floor(S.t * 10).toInt() % 2 == 1) "b" else ""
             val sp = wos("sh", v); val bb = Math.round(sin(S.t * 2.5) * 3).toDouble()
-            if (!o.g) { g.lighter = true; g.globalAlpha = .25 + .45 * o.c; g.fillStyle = "#5fd8ff"; g.circleFill(x, y - 50 + bb, 14 + 14 * o.c); g.lighter = false; g.globalAlpha = al }
-            g.drawImage(sp, 0.0, 7.0, 16.0, 16.0, x - 24, y - 36, 48.0, 48.0); g.drawImage(sp, 0.0, 0.0, 16.0, 7.0, x - 24, y - 60 + bb, 48.0, 21.0)
+            val nw = objOk()
+            if (!o.g) { g.lighter = true; g.globalAlpha = .25 + .45 * o.c; g.fillStyle = "#5fd8ff"; g.circleFill(x, y - (if (nw) 54 else 50) + bb, 14 + 14 * o.c); g.lighter = false; g.globalAlpha = al }
+            if (nw) {
+                sprAt(g, "o_shrine", x, y, 0.0, if (o.g) pfxDim("o_shrine") else null); sprAt(g, "o_crystal", x, y + bb, S.t, if (o.g) pfxDim("o_crystal") else null)
+                if (v == "b") { g.globalAlpha = al * .6; sprAt(g, "o_crystal", x, y + bb, S.t, pfxWhite("o_crystal")); g.globalAlpha = al }
+            } else { g.drawImage(sp, 0.0, 7.0, 16.0, 16.0, x - 24, y - 36, 48.0, 48.0); g.drawImage(sp, 0.0, 0.0, 16.0, 7.0, x - 24, y - 60 + bb, 48.0, 21.0) }
         } else if (o.t != 'c') drawWoX(g, o, x, y)
         else {
             val op = o.g; val sp = wos(if (op) "cho" else "ch"); val b = if (op) 0.0 else Math.round(sin(S.t * 3 + o.x) * 1.5).toDouble()
             if (op) { g.lighter = true; g.globalAlpha = .5 * al; g.fillStyle = "#ffd24a"; g.circleFill(x, y - 8, 34.0); g.lighter = false; g.globalAlpha = al }
-            g.drawImage(sp, x - 24, y - 20 + b, 48.0, 33.0)
+            val nw = objOk()
+            if (nw) sprAt(g, if (op) "o_chesto" else "o_chest", x, y + b, 0.0) else g.drawImage(sp, x - 24, y - 20 + b, 48.0, 33.0)
             if (!op) {
                 val c = chCost(); val ok = S.gd >= c; val t = "" + c
                 g.font(14.0, true); val w = 16 + 4 + g.measure(t); val lx = Math.round(x - w / 2).toDouble()
-                g.drawImage(wos("coin"), lx, y - 44, 16.0, 16.0)
+                if (nw) sprAt(g, "o_coin", lx + 8, y - 36, 0.0) else g.drawImage(wos("coin"), lx, y - 44, 16.0, 16.0)
                 g.lineWidth = 4.0; g.strokeStyle = "#14102a"; g.strokeText(t, lx + 20, y - 31); g.fillStyle = if (ok) "#ffd24a" else "#ff8a8a"; g.fillText(t, lx + 20, y - 31)
             }
         }
@@ -202,10 +207,11 @@ private fun woRing(g: G, x: Double, y: Double, R: Double, c: Double, col: String
     for (i in 0 until n) { val a = -1.571 + i.toDouble() / n * TAU; g.fillStyle = if (i < on) col else "rgba(255,255,255,.18)"; g.fillRect(Math.round(x + cos(a) * R) - 2.0, Math.round(y + sin(a) * R) - 2.0, 5.0, 5.0) }
 }
 fun drawWoX(g: G, o: Wo, x: Double, y: Double) {
+    val nw = objOk()
     when (o.t) {
-        'p' -> g.drawImage(wos("pot"), x - 12, y - 18, 24.0, 27.0)
-        'f' -> { if (!o.g) woRing(g, x, y, FNR, o.c, "#5dff8a"); g.drawImage(wos("f", if (o.g) "d" else ""), x - 24, y - 30, 48.0, 42.0) }
-        'b' -> { if (!o.g) woRing(g, x, y, OBR, o.c, "#ff3b3b"); g.drawImage(wos("ob", if (o.g) "d" else ""), x - 18, y - 46, 36.0, 54.0) }
+        'p' -> if (nw) sprAt(g, "o_pot", x, y, 0.0) else g.drawImage(wos("pot"), x - 12, y - 18, 24.0, 27.0)
+        'f' -> { if (!o.g) woRing(g, x, y, FNR, o.c, "#5dff8a"); if (nw) sprAt(g, "o_fount", x, y, S.t, if (o.g) pfxDim("o_fount") else null) else g.drawImage(wos("f", if (o.g) "d" else ""), x - 24, y - 30, 48.0, 42.0) }
+        'b' -> { if (!o.g) woRing(g, x, y, OBR, o.c, "#ff3b3b"); if (nw) sprAt(g, "o_obel", x, y, S.t, if (o.g) pfxDim("o_obel") else null) else g.drawImage(wos("ob", if (o.g) "d" else ""), x - 18, y - 46, 36.0, 54.0) }
     }
 }
 /** 화면 밖 신전(하늘색)·상자(금색) 방향: 가장자리에 도트 화살표 + 작은 그림 */
@@ -220,12 +226,16 @@ fun drawWoEdge(g: G, cm: DoubleArray) {
         val x = W / 2 + cos(a) * k; val y = H / 2 + sin(a) * k; val ic = when (o.t) { 's' -> wos("shi"); 'c' -> wos("coin"); else -> null }
         g.save(); g.globalAlpha = .85; g.translate(Math.round(x).toDouble(), Math.round(y).toDouble()); g.rotate(a); g.drawImage(wos("arr", when (o.t) { 's' -> ""; 'c' -> "y"; 'f' -> "g"; else -> "r" }), -3.0, -7.0, 14.0, 14.0); g.restore()
         if (ic == null) continue
-        g.globalAlpha = .85; g.drawImage(ic, Math.round(x - cos(a) * 18 - ic.w).toDouble(), Math.round(y - sin(a) * 18 - ic.h).toDouble(), ic.w * 2, ic.h * 2); g.globalAlpha = 1.0
+        g.globalAlpha = .85; val ix = x - cos(a) * 18; val iy = y - sin(a) * 18
+        if (objOk()) { if (o.t == 's') sprAt(g, "o_crystal", ix, iy + 54, S.t) else sprAt(g, "o_coin", ix, iy, 0.0) }
+        else g.drawImage(ic, Math.round(ix - ic.w).toDouble(), Math.round(iy - ic.h).toDouble(), ic.w * 2, ic.h * 2)
+        g.globalAlpha = 1.0
     }
 }
 /** 금화: HUD 첫 줄 오른쪽에 금화 그림 + 숫자 (신전·상자가 있는 곳에서만) */
 fun drawGold(g: G, bw: Double) {
     if (S.rush || (S.pg >= 2 && S.pg < 4)) return
     val t = "" + Math.floor(S.gd).toInt(); g.font(11.0, true); val x = Math.round(12 + bw - g.measure(t)).toDouble()
-    g.drawImage(wos("coin"), x - 14, 33.0, 10.0, 10.0); g.fillStyle = "#ffd24a"; g.fillText(t, x, 42.0)
+    if (objOk()) sprAt(g, "o_coin", x - 9, 38.0, 0.0) else g.drawImage(wos("coin"), x - 14, 33.0, 10.0, 10.0)
+    g.fillStyle = "#ffd24a"; g.fillText(t, x, 42.0)
 }

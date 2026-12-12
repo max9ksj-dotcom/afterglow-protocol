@@ -49,6 +49,7 @@ fun drawCaps(g: G) {
         val col = CPD[c.k]!!.second; val x = Math.round(c.x).toDouble(); val y = Math.round(c.y + Math.sin(S.t * 4 + c.x) * 3).toDouble()
         g.lighter = true; g.globalAlpha = .25 + .15 * Math.sin(S.t * 6); g.fillStyle = col; g.circleFill(x, y, 16.0); g.lighter = false; g.globalAlpha = 1.0
         g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x - 7, y + 12, 14.0, 3.0)
+        if (PFXD.containsKey("cap_" + c.k)) { sprAt(g, "cap_" + c.k, x, y, S.t); continue }
         g.fillStyle = "#14102a"; g.fillRect(x - 7, y - 10, 14.0, 20.0)
         g.fillStyle = col; g.fillRect(x - 5, y - 8, 10.0, 16.0)
         g.fillStyle = "#ffffff"; g.fillRect(x - 5, y - 1, 10.0, 2.0); g.fillRect(x - 3, y - 6, 2.0, 3.0)

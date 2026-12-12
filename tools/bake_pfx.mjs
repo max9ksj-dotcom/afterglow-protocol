@@ -71,6 +71,20 @@ const FLOOR = {
   floor: { file: "art/floor.mjs", o: { mode: "base" }, fps: 1, max: 48, keep: true, colors: 48 },
   floor_g: { file: "art/floor.mjs", o: { mode: "glow" }, fps: 1, max: 16, keep: true, colors: 24 },
 };
+// 구조물·아이템(tools/art/obj.mjs, 2026-12-05): o_* 신전 받침·수정·상자·열린 상자·회복 샘·도전 비석·금화 항아리·금화, g_<종류> 경험치 보석(색은 게임 GS), cap_<h|m|b> 보급 캡슐(색은 CPD)
+const objFx = (kind, per, max, extra) => ({ file: "art/obj.mjs", o: { kind, per, ...extra }, fps: 10, max, keep: true, colors: 40 });
+const gemFx = (shape, col, sz) => objFx("gem", 1.2, 1.2, { shape, col, sz });
+const OBJ = {
+  o_shrine: objFx("shrine", 1, 0.1, { sc: 2.4 }), o_crystal: objFx("crystal", 0.8, 0.8, { sc: 2.2 }), o_chest: objFx("chest", 1, 0.1, { sc: 2.3 }), o_chesto: objFx("chesto", 1, 0.1, { sc: 2.3 }),
+  o_fount: objFx("fount", 0.8, 0.8, { sc: 2.2 }), o_obel: objFx("obel", 1.2, 1.2, { sc: 2.2 }), o_pot: objFx("pot", 1, 0.1, { sc: 2.2 }), o_coin: objFx("coin", 0.6, 0.6),
+  g_crawl: gemFx("di", ["#1a4fb0", "#2a8cff", "#8fd0ff"], 1.45), g_bat: gemFx("or", ["#b02068", "#ff4fa0", "#ff9fd0"], 1.45), g_split: gemFx("dr", ["#1c8a35", "#3ddc5a", "#9dffb0"], 1.45),
+  g_charge: gemFx("sq", ["#b35a00", "#ff9a2a", "#ffd08a"], 1.4), g_bomb: gemFx("st", ["#c9a000", "#ffe14a", "#fff4a0"], 1.35), g_spit: gemFx("cr", ["#6a24b0", "#b45cff", "#e0b0ff"], 1.3),
+  g_tank: gemFx("sq", ["#5a6e82", "#9fb4c8", "#e0eaf2"], 2.1), g_boss: gemFx("st", ["#a01010", "#ff3b3b", "#ffa0a0"], 2.9), g_mini: gemFx("dr", ["#1c8a35", "#3ddc5a", "#9dffb0"], 0.85),
+  cap_h: objFx("cap", 0.8, 0.8, { col: "#5dff8a", sym: "h" }), cap_m: objFx("cap", 0.8, 0.8, { col: "#5fd8ff", sym: "m" }), cap_b: objFx("cap", 0.8, 0.8, { col: "#ff5a5a", sym: "b" }),
+};
+// 아이콘(tools/art/icon.mjs, 2026-12-05): 게임 IC(10×10)·ICP를 HTML에서 읽어 20×20으로 다시 그린 시트. 칸 순서는 k(쉼표로 이은 아이콘 이름)
+const ICS = (() => { const h = readFileSync(HTML, "utf8"), a = h.indexOf("const ICP="), b = h.indexOf("const icDefs"); return new Function(h.slice(a, b) + ";return {ICP, IC};")(); })();
+const ICONS = { icons: { file: "art/icon.mjs", o: { icons: ICS.IC, keys: Object.keys(ICS.IC), pal: ICS.ICP }, fps: 1, max: Object.keys(ICS.IC).length, keep: true, colors: 100 } };
 const KILL = { // 처치 연기: 몬스터 색 계열
   red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
   brown: ["#1a0c06", "#3a1a08", "#6a3a1a", "#94532a", "#b86a3a", "#e0a070", "#ffe0b8"],
@@ -122,6 +136,8 @@ export const FX = {
   ...Object.fromEntries(Object.entries(HEROES).flatMap(([id, [pal, acc, ac]]) => [["idle", "i", 0.8], ["walk", "w", 0.6]].map(([mode, k, max]) => ["pc_" + id + "_" + k, { file: "art/hero.mjs", o: { pal, acc, ac, mode }, fps: 10, max, keep: true, colors: 48 }]))),
   ...MONS,
   ...FLOOR,
+  ...OBJ,
+  ...ICONS,
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
 
@@ -200,7 +216,7 @@ async function bake(key, s) {
     q.out.forEach((ix, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ix[y * w + x], b = (y * w * N + i * w + x) * 4, al = q.trns[v] / 255, cl = q.plte[v]; strip[b] = 13 + (cl[0] - 13) * al; strip[b + 1] = 16 + (cl[1] - 16) * al; strip[b + 2] = 32 + (cl[2] - 32) * al; strip[b + 3] = 255; } });
     writeFileSync(join(PREVIEW, key + ".png"), png(w * N, h, strip));
   }
-  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), d: data.toString("base64") };
+  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), ...(s.o && s.o.keys ? { k: s.o.keys.join(",") } : {}), d: data.toString("base64") };
 }
 
 const out = {};

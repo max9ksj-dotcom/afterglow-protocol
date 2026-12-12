@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 // ===== pixelfx 도트 이펙트 (https://github.com/patch-gg/pixelfx, MIT License, Copyright (c) 2026 Patch, Hugo Duprez) =====
 // 웹판 PFX/pfx/pfxUpd/drawPfx와 같음. tools/bake_pfx.mjs가 미리 그린 프레임 시트(PNG)를 gamedata.json의 PFX에서 읽어 재생만 한다
-class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1)
+class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1, val k: String = "")
 val PFXD = HashMap<String, PfxD>()
 class Px(val k: String, val x: Double, val y: Double, val s: Double, val f: Double, val d: Int = 0, val fp: Boolean = false, val rot: Double? = null, val lx: Double = 1.0) { var t = 0.0 }
 const val PXC = 70
@@ -23,7 +23,7 @@ fun loadPfx(o: JSONObject) {
         val d = o.getJSONObject(k)
         val bytes = Base64.decode(d.getString("d"), Base64.DEFAULT)
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inScaled = false }) ?: continue
-        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b), d.optInt("dirs", 1))
+        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b), d.optInt("dirs", 1), d.optString("k", ""))
     }
 }
 /** k 효과를 (x,y)에 재생: 원점은 효과의 바닥(발밑), sc 배율(정수), fl 좌우 뒤집기, dk 방향 번호(여러 방향으로 구운 효과), fp 플레이어를 따라감 */
@@ -156,6 +156,30 @@ fun shDraw(g: G, L: ShD, im: Spr, m: Double, fl: Boolean, t: Double, gl: Double)
 /** 첫 장면을 가운데가 (x,y)에 오게 m배로 (컷신용) */
 fun shCenter(g: G, L: Sh, x: Double, y: Double, m: Double) {
     g.save(); g.translate(Math.round(x + (L.D.ox - L.D.w / 2.0) * m).toDouble(), Math.round(y + (L.D.oy - L.D.h / 2.0) * m).toDouble()); shDraw(g, L.D, L.n, m, false, 0.0, 0.0); g.restore()
+}
+// ===== 구조물·보석·캡슐·아이콘 그림 시트(2026-12-05, tools/art/obj.mjs·icon.mjs). 웹판 sprAt/pfxDim/objOk/ric와 같음 =====
+/** 시트 k의 t초 장면(반복)을 원점이 (x,y)에 오게 1px 격자로 그대로 그림(변환 없음). src 다른 시트(어둡게·흰색판) */
+fun sprAt(g: G, k: String, x: Double, y: Double, t: Double, src: Spr? = null) {
+    val D = PFXD[k] ?: return
+    val i = ((Math.floor(t * D.fps).toInt() % D.n) + D.n) % D.n
+    g.drawImage(src ?: D.s, ((i % D.c) * D.w).toDouble(), ((i / D.c) * D.h).toDouble(), D.w.toDouble(), D.h.toDouble(), Math.round(x).toDouble() - D.ox, Math.round(y).toDouble() - D.oy, D.w.toDouble(), D.h.toDouble())
+}
+private val PFDM = HashMap<String, Spr>()
+/** 다 쓴 구조물(꺼진 신전·샘·비석): 어둡게 물든 시트 */
+fun pfxDim(k: String): Spr? { PFDM[k]?.let { return it }; val D = PFXD[k] ?: return null; return tintC(D.s, "#14102a", .55).also { PFDM[k] = it } }
+private val OBJK = listOf("o_shrine", "o_crystal", "o_chest", "o_chesto", "o_fount", "o_obel", "o_pot", "o_coin")
+/** 구조물 시트가 모두 있으면 새 그림, 하나라도 없으면 옛 WOS 그림 */
+fun objOk() = OBJK.all { PFXD.containsKey(it) }
+private var ICK: HashMap<String, Int>? = null
+/** 아이콘 시트(icons, 칸 순서는 k)에서 아이콘 k를 20×20 그림으로. 시트가 없거나 k가 없으면 null(옛 10×10 IC) */
+fun icSheet(k: String): Spr? {
+    val D = PFXD["icons"] ?: return null
+    val m = ICK ?: HashMap<String, Int>().also { q -> D.k.split(",").forEachIndexed { i, s -> q[s] = i }; ICK = q }
+    val i = m[k] ?: return null
+    val b = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
+    val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
+    Canvas(b).drawBitmap(D.s.b, Rect(sx, sy, sx + D.w, sy + D.h), Rect(-D.ox, -D.oy, -D.ox + D.w, -D.oy + D.h), Paint().apply { isFilterBitmap = false })
+    return Spr(b)
 }
 /** 각도 → 16방향 번호 */
 fun pDir(a: Double) = ((Math.round(a / (Math.PI / 8)) % 16 + 16) % 16).toInt()
