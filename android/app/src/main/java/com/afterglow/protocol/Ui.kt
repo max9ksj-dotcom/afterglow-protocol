@@ -64,7 +64,7 @@ private fun LinearLayout.p(s: String, c: String = DIM, center: Boolean = true) =
 private fun lp(t: Double = 0.0, b: Double = 0.0) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(t); bottomMargin = dp(b) }
 
 private fun bg(fill: String, stroke: String, w: Double = 2.0) = GradientDrawable().apply {
-    setColor(Col.parse(fill)); setStroke(dp(w), Col.parse(stroke)); cornerRadius = dp(6.0).toFloat()
+    setColor(Col.parse(fill)); setStroke(dp(w), Col.parse(stroke)); cornerRadius = 0f // 도트 UI(2026-12-05): 각진 모서리
 }
 private fun btn(title: String, small: String? = null, border: String = "#2c335c", fill: String = "#1a1f3a", dis: Boolean = false, center: Boolean = false, click: (() -> Unit)?): TextView {
     val b = tv("<b>$title</b>" + (if (small != null) "<br><small>" + fc(DIM, small) + "</small>" else ""), 13.0, INK, center)
@@ -91,7 +91,7 @@ private fun LinearLayout.grid(items: List<View>) {
 private fun icon(k: String, size: Double): ImageView = ImageView(ctx()).apply {
     val d = BitmapDrawable(resources, ric(k).b); d.isFilterBitmap = false
     setImageDrawable(d); scaleType = ImageView.ScaleType.FIT_CENTER
-    background = GradientDrawable().apply { setColor(Col.parse("#10152a")); cornerRadius = dp(6.0).toFloat() }
+    background = GradientDrawable().apply { setColor(Col.parse("#10152a")); setStroke(dp(1.0), Col.parse("#1c2445")) }
     layoutParams = LinearLayout.LayoutParams(dp(size), dp(size)).apply { rightMargin = dp(8.0) }
 }
 private fun card(border: String = "#2c335c"): LinearLayout = LinearLayout(ctx()).apply {
@@ -280,7 +280,7 @@ private fun optCard(x: Opt, i: Int): View {
     val row = LinearLayout(ctx()).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
         background = android.graphics.drawable.LayerDrawable(arrayOf(bg(if (x.ev) "#2d2616" else "#1a1f3a", if (x.ev) AMB else "#2c335c"),
-            GradientDrawable().apply { setColor(Col.parse(x.tc)); cornerRadii = floatArrayOf(dp(6.0).toFloat(), dp(6.0).toFloat(), 0f, 0f, 0f, 0f, dp(6.0).toFloat(), dp(6.0).toFloat()) })).apply {
+            GradientDrawable().apply { setColor(Col.parse(x.tc)) })).apply {
             setLayerSize(1, dp(4.0), -1); setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
         }
         setPadding(dp(12.0), dp(9.0), dp(10.0), dp(9.0))
@@ -290,7 +290,7 @@ private fun optCard(x: Opt, i: Int): View {
     if (spr != null) row.addView(ImageView(ctx()).apply {
         val d = BitmapDrawable(resources, spr.b); d.isFilterBitmap = false
         setImageDrawable(d); scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(dp(4.0), dp(4.0), dp(4.0), dp(4.0))
-        background = GradientDrawable().apply { setColor(Col.parse("#10152a")); cornerRadius = dp(6.0).toFloat() }
+        background = GradientDrawable().apply { setColor(Col.parse("#10152a")); setStroke(dp(1.0), Col.parse("#1c2445")) }
         layoutParams = LinearLayout.LayoutParams(dp(40.0), dp(40.0)).apply { rightMargin = dp(10.0) }
     })
     val pips = if (x.mx > 0) "<br>" + (0 until x.mx).joinToString("") { j -> fc(if (j < x.lv) x.tc else if (j == x.lv) "#7c86c0" else "#2c335c", "■") } else ""

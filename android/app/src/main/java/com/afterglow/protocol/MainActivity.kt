@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         return TextView(this).apply {
             typeface = AgFont.regular; text = s; setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11f); setTextColor(Col.parse(INK)); gravity = Gravity.CENTER
             minHeight = (34 * d).toInt(); minWidth = (34 * d).toInt(); setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
-            background = GradientDrawable().apply { setColor(Col.parse("#1a1f3a")); setStroke(d.toInt().coerceAtLeast(1), Col.parse("#2c335c")); cornerRadius = 4 * d }
+            background = GradientDrawable().apply { setColor(Col.parse("#1a1f3a")); setStroke(d.toInt().coerceAtLeast(1), Col.parse("#2c335c")) }
             setOnClickListener { click(this) }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = (4 * d).toInt(); topMargin = (4 * d).toInt() }
         }

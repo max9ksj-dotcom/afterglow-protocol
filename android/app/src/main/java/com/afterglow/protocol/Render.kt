@@ -162,7 +162,7 @@ fun rivalES(id: String): Es = RVC.getOrPut(id) {
     val h = HSC[id]!!; val c0 = cloneSpr(h[0].n); val c2 = cloneSpr(h[2].n)
     Es(c0, c2, tintC(c0, "#fff", 1.0), tintC(c2, "#fff", 1.0), c0, c2)
 }
-fun ric(k: String): Spr = RIC.getOrPut(k) { mkS(IC[k]!!, ICP) }
+fun ric(k: String): Spr = RIC.getOrPut(k) { icSheet(k) ?: mkS(IC[k]!!, ICP) }
 
 fun hsh(a: Int, b: Int): Long {
     var h = a * 374761393 + b * 668265263
@@ -212,13 +212,32 @@ private fun fl(v: Double) = Math.floor(v)
 private fun rd(v: Double) = Math.round(v).toDouble()
 private fun odd(v: Double) = Math.floor(v).toLong() % 2 != 0L
 
+// 도트 UI(2026-12-05, 웹판 pxPanel/pxBar와 같음): 판은 1px 테두리(모서리 깎기) + 안쪽 위·왼쪽 밝은 턱·아래·오른쪽 그늘,
+// 막대는 잉크 테두리 + 홈, 채운 부분 위 밝게·아래 어둡게, 끝 밝은 머리, 6px 눈금, tr 흔적(잃은 체력)
+fun pxPanel(g: G, x0: Double, y0: Double, w0: Double, h0: Double, bg: String = "rgba(8,10,24,.6)", bd: String = "#2c335c") {
+    val x = rd(x0); val y = rd(y0); val w = rd(w0); val h = rd(h0)
+    g.fillStyle = bg; g.fillRect(x + 1, y + 1, w - 2, h - 2)
+    g.fillStyle = bd; g.fillRect(x + 1, y, w - 2, 1.0); g.fillRect(x + 1, y + h - 1, w - 2, 1.0); g.fillRect(x, y + 1, 1.0, h - 2); g.fillRect(x + w - 1, y + 1, 1.0, h - 2)
+    g.fillStyle = "rgba(255,255,255,.1)"; g.fillRect(x + 1, y + 1, w - 2, 1.0); g.fillRect(x + 1, y + 2, 1.0, h - 3)
+    g.fillStyle = "rgba(0,0,0,.3)"; g.fillRect(x + 2, y + h - 2, w - 3, 1.0); g.fillRect(x + w - 2, y + 2, 1.0, h - 4)
+}
+fun pxBar(g: G, x0: Double, y0: Double, w0: Double, h: Double, r0: Double, col: String, bg: String, tr: Double = -1.0, trc: String = "#ffffff") {
+    val x = rd(x0); val y = rd(y0); val w = rd(w0); val r = if (r0.isNaN()) 0.0 else r0.coerceIn(0.0, 1.0)
+    g.fillStyle = "#05060f"; g.fillRect(x - 1, y - 1, w + 2, h + 2); g.fillStyle = bg; g.fillRect(x, y, w, h); g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x, y, w, 1.0)
+    if (tr > r) { g.fillStyle = trc; g.fillRect(x, y, rd(w * Math.min(1.0, tr)), h) }
+    val f = rd(w * r)
+    if (f > 0) {
+        g.fillStyle = col; g.fillRect(x, y, f, h)
+        if (h >= 4) { g.fillStyle = "rgba(255,255,255,.35)"; g.fillRect(x, y, f, 1.0); g.fillStyle = "rgba(0,0,0,.28)"; g.fillRect(x, y + h - 1, f, 1.0) }
+        g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x + f - 1, y, 1.0, h)
+    }
+    if (h >= 4) { g.fillStyle = "rgba(0,0,0,.22)"; var i = 6.0; while (i < w) { g.fillRect(x + i, y + 1, 1.0, h - 2); i += 6 } }
+}
 fun drawBossBar(g: G, e: En, name: String, tag: String, ticks: DoubleArray, col: String) {
     val w2 = Math.min(340.0, W - 24); val x0 = rd(W / 2 - w2 / 2); val r = Math.max(0.0, e.hp / e.mh)
     val tr = Math.max(r, Math.min(1.0, (e.tr ?: e.hp) / e.mh))
-    g.fillStyle = "rgba(8,10,24,.7)"; g.fillRect(x0, 86.0, w2, 30.0); g.fillStyle = "#2a1018"; g.fillRect(x0 + 6, 104.0, w2 - 12, 9.0)
-    g.fillStyle = "#ffffff"; g.globalAlpha = .75; g.fillRect(x0 + 6, 104.0, (w2 - 12) * tr, 9.0); g.globalAlpha = 1.0
-    g.fillStyle = if (e.inv) "#9aa0c0" else col; g.fillRect(x0 + 6, 104.0, (w2 - 12) * r, 9.0)
-    g.fillStyle = "rgba(255,255,255,.25)"; g.fillRect(x0 + 6, 104.0, (w2 - 12) * r, 2.0); g.fillStyle = "#000"
+    pxPanel(g, x0, 86.0, w2, 30.0, "rgba(8,10,24,.7)"); pxBar(g, x0 + 6, 104.0, w2 - 12, 9.0, r, if (e.inv) "#9aa0c0" else col, "#2a1018", tr, "rgba(255,255,255,.75)")
+    g.fillStyle = "#000"
     for (t in ticks) g.fillRect(rd(x0 + 6 + (w2 - 12) * t) - 1, 102.0, 2.0, 13.0)
     g.font(12.0, true); g.textAlign = "left"; g.fillStyle = "#ffd0d0"; g.fillText(scr(name), x0 + 6, 99.0)
     g.textAlign = "right"; g.fillStyle = if (tag.isNotEmpty()) "#ff5a5a" else "#c8cce8"
@@ -617,9 +636,16 @@ var MENU = true
 /** 메인 메뉴 뒤 배경: 천천히 흐르는 회로 격자 + 떠오르는 잔광 입자 */
 fun menuBG(g: G) {
     val t = System.nanoTime() / 1e9; val gs = 48.0
-    g.fillStyle = "#1a1f3a"
-    var x = -(t * 8) % gs; while (x < W) { g.fillRect(rd(x), 0.0, 1.0, H); x += gs }
-    var y = -(t * 5) % gs; while (y < H) { g.fillRect(0.0, rd(y), W, 1.0); y += gs }
+    if (PFXD.containsKey("floor")) { // 새 바닥 타일이 천천히 흐름 + 어둡게 (웹판 menuBG와 같음)
+        val ox = Math.round(t * 8); val oy = Math.round(t * 5); bgLim = Math.max(bgLim, 48)
+        var cy = Math.floor(oy / 256.0).toLong()
+        while (cy * 256 - oy < H) { var cx = Math.floor(ox / 256.0).toLong(); while (cx * 256 - ox < W) { g.drawImage(bgChunk(cx.toInt(), cy.toInt()).s, (cx * 256 - ox).toDouble(), (cy * 256 - oy).toDouble(), 256.0, 256.0); cx++ }; cy++ }
+        g.fillStyle = "rgba(8,10,24,.35)"; g.fillRect(0.0, 0.0, W, H)
+    } else {
+        g.fillStyle = "#1a1f3a"
+        var x = -(t * 8) % gs; while (x < W) { g.fillRect(rd(x), 0.0, 1.0, H); x += gs }
+        var y = -(t * 5) % gs; while (y < H) { g.fillRect(0.0, rd(y), W, 1.0); y += gs }
+    }
     for (i in 0 until 70) {
         val sp = 12 + hsh(i, 2) % 30; val z = 1 + hsh(i, 4) % 3
         val px = ((hsh(i, 1) % W.toLong().coerceAtLeast(1)) + Math.sin(t * .6 + i) * 18 + W) % W
@@ -660,6 +686,8 @@ fun draw(g: G) {
     drawCaps(g); drawWo(g)
     for (q in S.gm) {
         val s = GS[q.k] ?: GS["crawl"]!!; val w = s.n.w * s.sc; val h = s.n.h * s.sc; val b = rd(sin(S.t * 4 + q.x * .1) * 2)
+        val gk = "g_" + (if (GS.containsKey(q.k)) q.k else "crawl")
+        if (PFXD.containsKey(gk)) { sprAt(g, gk, q.x, q.y + b, S.t + (Math.abs(q.x * .37 + q.y * .21) % 1.2)); continue }
         g.drawImage(s.n, rd(q.x - w / 2), rd(q.y - h / 2 + b), w, h)
     }
     val cvx = W / 2 / ZM + 240; val cvy = H / 2 / ZM + 240
@@ -877,28 +905,27 @@ fun draw(g: G) {
     val mu = S.mut
     if (S.pg >= 4 && S.T < 1e8 && mu != null) {
         val rem = Math.max(0.0, S.T - S.t); val w2 = Math.min(300.0, W - 24); val x0 = rd(W / 2 - w2 / 2)
-        g.fillStyle = "rgba(8,10,24,.6)"; g.fillRect(x0, 86.0, w2, 30.0); g.fillStyle = "#5fd8ff"; g.fillRect(x0, 110.0, w2 * Math.max(0.0, rem / S.T), 5.0)
+        pxPanel(g, x0, 86.0, w2, 30.0); pxBar(g, x0 + 6, 110.0, w2 - 12, 4.0, rem / S.T, "#5fd8ff", "#10202a")
         g.font(13.0, true); g.textAlign = "center"; g.fillStyle = "#ffffff"
         g.fillText(scr("심층 " + S.fl + "층 · " + mu.n + "  " + Math.ceil(rem).toInt() + "초"), W / 2, 104.0)
         g.font(11.0, true); g.lineWidth = 3.0; g.strokeStyle = "#000"; g.strokeText(mu.d, W / 2, 130.0); g.fillStyle = "#9fe8ff"; g.fillText(mu.d, W / 2, 130.0); g.textAlign = "left"
     }
     if (S.pg == 2) {
         val rem = Math.max(0.0, S.T - S.t); val w2 = Math.min(300.0, W - 24); val x0 = rd(W / 2 - w2 / 2)
-        g.fillStyle = "rgba(8,10,24,.6)"; g.fillRect(x0, 86.0, w2, 30.0); g.fillStyle = "#ff3b6b"; g.fillRect(x0, 110.0, w2 * Math.max(0.0, rem / S.T), 5.0)
+        pxPanel(g, x0, 86.0, w2, 30.0); pxBar(g, x0 + 6, 110.0, w2 - 12, 4.0, rem / S.T, "#ff3b6b", "#2a1018")
         g.font(13.0, true); g.textAlign = "center"; g.fillStyle = "#ffffff"
         g.fillText(scr("ERROR.exe — 버텨라!  " + fl(rem / 60).toInt() + ":" + two(fl(rem % 60).toInt()) + "  P" + (if (S.t < 60) 1 else if (S.t < 120) 2 else 3)), W / 2, 104.0); g.textAlign = "left"
     } else if (S.pg >= 3 && bo != null && !bo.dead && bo.wl != null) {
         val e = bo; val w2 = Math.min(340.0, W - 24); val x0 = rd(W / 2 - w2 / 2); val cc = CHR.find { it.id == e.cid } ?: CHR[0]; val cw = (w2 - 12) / 5
-        g.fillStyle = "rgba(8,10,24,.65)"; g.fillRect(x0, 86.0, w2, 58.0)
+        pxPanel(g, x0, 86.0, w2, 58.0, "rgba(8,10,24,.65)")
         val r3 = Math.max(0.0, e.hp / e.mh); val t3 = Math.max(r3, Math.min(1.0, (e.tr ?: e.hp) / e.mh))
-        g.fillStyle = "#2a1018"; g.fillRect(x0 + 6, 104.0, w2 - 12, 9.0); g.fillStyle = "#ffffff"; g.globalAlpha = .75; g.fillRect(x0 + 6, 104.0, (w2 - 12) * t3, 9.0); g.globalAlpha = 1.0
-        g.fillStyle = if (e.inv) "#9aa0c0" else "#ff3b6b"; g.fillRect(x0 + 6, 104.0, (w2 - 12) * r3, 9.0); g.fillStyle = "#000"
+        pxBar(g, x0 + 6, 104.0, w2 - 12, 9.0, r3, if (e.inv) "#9aa0c0" else "#ff3b6b", "#2a1018", t3, "rgba(255,255,255,.75)"); g.fillStyle = "#000"
         for (tk in doubleArrayOf(.7, .4, .15)) g.fillRect(rd(x0 + 6 + (w2 - 12) * tk) - 1, 102.0, 2.0, 13.0)
         g.font(12.0, true); g.textAlign = "right"; g.fillStyle = "#c8cce8"; g.fillText(Math.ceil(r3 * 100).toInt().toString() + "%", x0 + w2 - 6, 99.0)
         g.textAlign = "left"; g.fillStyle = "#ffd0ee"; g.fillText(scr("ERROR_CLONE: " + cc.n + "  PHASE " + (e.ph.toInt() + 1)), x0 + 6, 99.0)
         e.wl!!.forEachIndexed { i, k ->
             val cs = wsp(k); val sc2 = if (cs.w > 10) 1.4 else 1.8; val x = x0 + 6 + i * cw
-            g.strokeStyle = if (WD[k]!!.fz) "#ffd24a" else "#2c335c"; g.lineWidth = 1.0; g.strokeRect(x + .5, 119.5, cw - 3, 22.0)
+            pxPanel(g, x, 119.0, cw - 3, 23.0, "rgba(0,0,0,.2)", if (WD[k]!!.fz) "#ffd24a" else "#2c335c")
             g.drawImage(cs, rd(x + (cw - 3) / 2 - cs.w * sc2 / 2), rd(130 - cs.h * sc2 / 2), rd(cs.w * sc2), rd(cs.h * sc2))
         }
     }
@@ -919,15 +946,13 @@ private fun drawHud(g: G) {
     val m = stat(); val hm = SV.hud; val t = fl(S.t).toInt()
     val tt = "" + t / 60 + ":" + two(t % 60) + (if (S.T > 1e8) "" else " / " + fl(S.T / 60).toInt() + ":" + two((S.T % 60).toInt()))
     val bw = hudBox() - 12
-    g.fillStyle = "rgba(8,10,24,.55)"; g.fillRect(6.0, 6.0, bw + 12, if (hm == 1) 112.0 else if (hm == 0) 66.0 else 50.0)
-    g.fillStyle = "#2a1018"; g.fillRect(12.0, 12.0, bw, 9.0)
+    pxPanel(g, 6.0, 6.0, bw + 12, if (hm == 1) 112.0 else if (hm == 0) 66.0 else 50.0, "rgba(8,10,24,.55)")
     run { // 체력바: 잃은 부분이 노랗게 남았다가 천천히 줄어든다, 30% 아래에서 깜빡임
         val hr = (P.hp / P.mh).coerceIn(0.0, 1.0)
         P.hpT = if (P.hpT < 0 || P.hpT < hr) hr else Math.max(hr, P.hpT - .6 / 60)
-        g.fillStyle = "#ffe0a0"; g.fillRect(12.0, 12.0, bw * P.hpT, 9.0)
-        g.fillStyle = if (hr < .3 && Math.floor(S.t * 4).toInt() % 2 == 1) "#ff8a8a" else "#f55"; g.fillRect(12.0, 12.0, bw * hr, 9.0)
+        pxBar(g, 12.0, 12.0, bw, 9.0, hr, if (hr < .3 && Math.floor(S.t * 4).toInt() % 2 == 1) "#ff8a8a" else "#f55", "#2a1018", P.hpT, "#ffe0a0")
     }
-    g.fillStyle = "#10202a"; g.fillRect(12.0, 24.0, bw, 5.0); g.fillStyle = "#5fd8ff"; g.fillRect(12.0, 24.0, bw * (P.xp / P.nx).coerceIn(0.0, 1.0), 5.0)
+    pxBar(g, 12.0, 24.0, bw, 5.0, P.xp / P.nx, "#5fd8ff", "#10202a")
     val hl1 = "HP " + Math.ceil(P.hp).toInt() + "/" + Math.round(P.mh) + "  Lv" + P.lv + (if (S.pg > 1) "  PAGE " + S.pg else "")
     val hl2 = tt + "  처치 " + S.kills + (if (tb("aa") > 0) "" else " · 수동조준")
     g.fit(hl1, bw - 52, 11.0, true); g.fillStyle = "#e8ecff"; g.fillText(scr(hl1), 12.0, 42.0); drawGold(g, bw)
@@ -943,7 +968,7 @@ private fun drawHud(g: G) {
     val ks = S.ws.keys.toList(); val cw = 40.0; val x0 = rd(W / 2 - SAL - ks.size * cw / 2); val y0 = H - 38 - SAT - SAB
     ks.forEachIndexed { i, k ->
         val x = x0 + i * cw; val fz = WD[k]!!.fz; val c = wsp(k); val sc = if (c.w > 10) 1.6 else 2.0
-        g.fillStyle = "rgba(8,10,24,.6)"; g.fillRect(x, y0, cw - 4, 28.0); g.strokeStyle = if (fz) "#ffd24a" else "#2c335c"; g.lineWidth = if (fz) 2.0 else 1.0; g.strokeRect(x + .5, y0 + .5, cw - 5, 27.0)
+        pxPanel(g, x, y0, cw - 4, 28.0, "rgba(8,10,24,.6)", if (fz) "#ffd24a" else "#2c335c")
         g.drawImage(c, rd(x + (cw - 4) / 2 - c.w * sc / 2), rd(y0 + 10 - c.h * sc / 2), rd(c.w * sc), rd(c.h * sc))
         g.font(9.0, true); g.fillStyle = "#fff"; g.fillText("Lv" + S.ws[k]!!.l, x + 4, y0 + 25)
     }
@@ -953,7 +978,7 @@ private fun drawHud(g: G) {
     }
     S.rl.entries.filter { it.value > 0 }.forEachIndexed { i, en ->
         val r = RM[en.key]!!; val x = 8.0 + i * 28; val y = Math.max(if (hm == 1) 124.0 else if (hm == 0) 80.0 else 60.0, if (CL && PH > 0) PY + PH + 6 else 0.0)
-        g.fillStyle = "rgba(8,10,24,.65)"; g.fillRect(x, y, 26.0, 26.0); g.strokeStyle = RGC[r.g]; g.lineWidth = 2.0; g.strokeRect(x + 1, y + 1, 24.0, 24.0)
+        pxPanel(g, x, y, 26.0, 26.0, "rgba(8,10,24,.65)", RGC[r.g])
         g.drawImage(ric(r.ic), x + 3, y + 3, 20.0, 20.0)
         if (en.value > 1) { g.font(10.0, true); g.fillStyle = "#ffffff"; g.fillText(en.value.toString(), x + 16, y + 24) }
     }
