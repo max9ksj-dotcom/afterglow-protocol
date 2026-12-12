@@ -15,6 +15,8 @@ import { deflateSync } from "node:zlib";
 
 const ROOT = resolve(process.argv[2] || "");
 const PREVIEW = process.argv.indexOf("--preview") > 0 ? process.argv[process.argv.indexOf("--preview") + 1] : null;
+// 그림 생성 도구(tools/art)의 각진 정도: 0 둥글게 ~ 1 팔각형·평평한 면 (2026-12-12 요청 "조금 각지게"). --ang 값으로 바꿔 볼 수 있다
+const ANG = process.argv.indexOf("--ang") > 0 ? Number(process.argv[process.argv.indexOf("--ang") + 1]) : 0;
 const HTML = join(import.meta.dirname, "..", "afterglow_protocol.html");
 const core = await import(pathToFileURL(join(ROOT, "src/core/index.js")).href);
 const { createFrame, clearFrame, createFx, composite } = core;
@@ -212,7 +214,7 @@ function png(w, h, rgba) {
 }
 
 async function bake(key, s) {
-  const mod = s.file ? (await import(pathToFileURL(join(import.meta.dirname, s.file)).href)).make(core) : await import(pathToFileURL(join(ROOT, "src/fx", s.id + ".js")).href);
+  const mod = s.file ? (await import(pathToFileURL(join(import.meta.dirname, s.file)).href)).make({ ...core, ang: ANG }) : await import(pathToFileURL(join(ROOT, "src/fx", s.id + ".js")).href);
   const meta = mod.meta, [W, H] = meta.size, [OX, OY] = meta.origin, dirs = s.dirs ?? 1;
   const t0 = s.from ?? 0, n = Math.max(1, Math.round((Math.min(meta.duration, s.max ?? meta.duration) - t0) * s.fps));
   const fr = createFrame(W, H), frames = [];
