@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 // ===== pixelfx 도트 이펙트 (https://github.com/patch-gg/pixelfx, MIT License, Copyright (c) 2026 Patch, Hugo Duprez) =====
 // 웹판 PFX/pfx/pfxUpd/drawPfx와 같음. tools/bake_pfx.mjs가 미리 그린 프레임 시트(PNG)를 gamedata.json의 PFX에서 읽어 재생만 한다
-class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1, val k: String = "")
+class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1, val k: String = "", val b: String = "")
 val PFXD = HashMap<String, PfxD>()
 class Px(val k: String, val x: Double, val y: Double, val s: Double, val f: Double, val d: Int = 0, val fp: Boolean = false, val rot: Double? = null, val lx: Double = 1.0) { var t = 0.0 }
 const val PXC = 70
@@ -23,7 +23,7 @@ fun loadPfx(o: JSONObject) {
         val d = o.getJSONObject(k)
         val bytes = Base64.decode(d.getString("d"), Base64.DEFAULT)
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inScaled = false }) ?: continue
-        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b), d.optInt("dirs", 1), d.optString("k", ""))
+        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b), d.optInt("dirs", 1), d.optString("k", ""), d.optString("b", ""))
     }
 }
 /** k 효과를 (x,y)에 재생: 원점은 효과의 바닥(발밑), sc 배율(정수), fl 좌우 뒤집기, dk 방향 번호(여러 방향으로 구운 효과), fp 플레이어를 따라감 */
@@ -180,6 +180,22 @@ fun icSheet(k: String): Spr? {
     val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h
     Canvas(b).drawBitmap(D.s.b, Rect(sx, sy, sx + D.w, sy + D.h), Rect(-D.ox, -D.oy, -D.ox + D.w, -D.oy + D.h), Paint().apply { isFilterBitmap = false })
     return Spr(b)
+}
+// ===== 무기 그림(2026-12-12, tools/art/weapon.mjs, 웹판 wspNew/wspS와 같음) =====
+// weapons 시트: 칸 0..N-1 큰 그림(손에 든 무기·HUD·메뉴, 1px 그대로), N..2N-1 작은 그림(등에 멘 무기). b는 칸별 그림 상자 "x,y,w,h|..."
+class WpS(val s: Spr, val gx: Double, val gy: Double)
+private val WPN = HashMap<String, WpS>()
+/** 무기 k의 새 그림(gx·gy = 손잡이 위치). 시트가 없거나 k가 없으면 null(옛 WSH 그림) */
+fun wspNew(k: String, sm: Boolean = false): WpS? {
+    val key = if (sm) k + "_s" else k
+    WPN[key]?.let { return it }
+    val D = PFXD["weapons"] ?: return null
+    val i0 = D.k.split(",").indexOf(k); if (i0 < 0) return null
+    val i = i0 + (if (sm) D.n / 2 else 0)
+    val b = D.b.split("|").getOrNull(i)?.split(",")?.mapNotNull { it.toIntOrNull() } ?: return null
+    if (b.size < 4 || b[2] <= 0 || b[3] <= 0) return null
+    val bm = Bitmap.createBitmap(D.s.b, (i % D.c) * D.w + b[0], (i / D.c) * D.h + b[1], b[2], b[3])
+    return WpS(Spr(bm), (D.ox - b[0]).toDouble(), (D.oy - b[1]).toDouble()).also { WPN[key] = it }
 }
 /** 각도 → 16방향 번호 */
 fun pDir(a: Double) = ((Math.round(a / (Math.PI / 8)) % 16 + 16) % 16).toInt()
