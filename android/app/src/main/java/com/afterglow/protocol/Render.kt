@@ -132,7 +132,7 @@ fun initSprites() {
     }
     TL = List(6) { kd -> List(4) { sd -> mkTile(kd, sd) } }
 }
-fun wsp(k: String): Spr = WSPR.getOrPut(k) {
+fun wsp(k: String): Spr = wspNew(k)?.s ?: WSPR.getOrPut(k) {
     val v = WV[k]!!
     val pal = hashMapOf('o' to "#14102a", 'w' to "#ffffff", 'y' to "#fff27a", 'C' to "#e8f0ff", 'c' to "#888", 'H' to "#ccc", 'A' to "#555")
     pal.putAll(v.second)
@@ -304,7 +304,9 @@ private fun drawEp(g: G) {
         }
         g.globalAlpha = 1.0
     }
+    val sp = PFXD.containsKey("o_spit") // 독침 사수 탄: 독 덩어리 그림(tools/art/obj.mjs spit)
     for (q in S.ep) {
+        if (q.m && sp) { sprAt(g, "o_spit", q.x, q.y, S.t); continue }
         if (ok && !q.m && pfxDraw(g, "bshot", q.x, q.y, 1.0, false, 0, S.t + q.ph, true)) continue
         val s = epSpr(Math.round((7 + sin(S.t * 18 + q.x) * 1.2) * 4).toInt()); g.drawImage(s, rd(q.x - s.w / 2), rd(q.y - s.h / 2))
     }
@@ -429,7 +431,7 @@ private fun drawBack(g: G, px: Double, py: Double) {
     val d = P.dr; val keys = S.ws.keys.toList()
     val hk = if (S.lw != null && S.ws.containsKey(S.lw!!)) S.lw else keys.firstOrNull()
     keys.filter { it != hk }.forEachIndexed { i, k ->
-        val c = wsp(k)
+        val c = wspNew(k, true)?.s ?: wsp(k) // 등에 멘 무기는 작은 그림
         g.save(); g.translate(px - d * 14, py - 12 + i * 7 + rd(sin(S.t * 3 + i))); g.rotate(-1.57); g.drawImage(c, -c.w / 2, -c.h / 2); g.restore()
     }
 }
@@ -445,7 +447,9 @@ private fun drawHeld(g: G, px: Double, py: Double) {
     val sw = if ((swg == "blade" || swg == "fz_slash") && dt < .2) (1 - dt / .2) * 1.3 * (if (cos(ang) < 0) 1 else -1) else 0.0
     g.save(); g.translate(px + d * 7, py + 3); g.rotate(ang + sw)
     if (cos(ang) < 0) g.scale(1.0, -1.0)
-    g.scale(2.0, 2.0); g.drawImage(c, -2 - rec, -c.h / 2); g.restore()
+    val nw = wspNew(k) // 새 그림은 1px 그대로, 손잡이가 원점
+    if (nw != null) g.drawImage(nw.s, -nw.gx - rec * 2, -nw.gy) else { g.scale(2.0, 2.0); g.drawImage(c, -2 - rec, -c.h / 2) }
+    g.restore()
 }
 private fun drawWorm(g: G, e: En) {
     val sc = e.sc; val dx = P.x - e.x; val dy = P.y - e.y; val ax = Math.abs(dx); val ay = Math.abs(dy)
@@ -735,7 +739,9 @@ fun draw(g: G) {
             val c = wsp(cw); val aa = atan2(P.y - e.y, P.x - e.x)
             g.save(); g.translate(rd(e.x + cos(aa) * 34), rd(e.y + sin(aa) * 34)); g.rotate(aa)
             if (cos(aa) < 0) g.scale(1.0, -1.0)
-            g.scale(3.0, 3.0); g.drawImage(c, -2.0, -c.h / 2); g.restore()
+            val nw = wspNew(cw) // 새 그림은 라이벌 그림과 같은 2배
+            if (nw != null) { g.scale(2.0, 2.0); g.drawImage(nw.s, -nw.gx, -nw.gy) } else { g.scale(3.0, 3.0); g.drawImage(c, -2.0, -c.h / 2) }
+            g.restore()
         }
         if (e.stn > 0) { g.strokeStyle = "#ff6"; g.lineWidth = 2.0; g.beginPath(); g.arc(e.x, e.y, e.r + 6, 0.0, TAU); g.stroke() }
         if (e.mk > 0) {
@@ -924,7 +930,7 @@ fun draw(g: G) {
         g.font(12.0, true); g.textAlign = "right"; g.fillStyle = "#c8cce8"; g.fillText(Math.ceil(r3 * 100).toInt().toString() + "%", x0 + w2 - 6, 99.0)
         g.textAlign = "left"; g.fillStyle = "#ffd0ee"; g.fillText(scr("ERROR_CLONE: " + cc.n + "  PHASE " + (e.ph.toInt() + 1)), x0 + 6, 99.0)
         e.wl!!.forEachIndexed { i, k ->
-            val cs = wsp(k); val sc2 = if (cs.w > 10) 1.4 else 1.8; val x = x0 + 6 + i * cw
+            val cs = wsp(k); val sc2 = if (wspNew(k) != null) minOf(1.0, (cw - 7) / cs.w, 20 / cs.h) else if (cs.w > 10) 1.4 else 1.8; val x = x0 + 6 + i * cw
             pxPanel(g, x, 119.0, cw - 3, 23.0, "rgba(0,0,0,.2)", if (WD[k]!!.fz) "#ffd24a" else "#2c335c")
             g.drawImage(cs, rd(x + (cw - 3) / 2 - cs.w * sc2 / 2), rd(130 - cs.h * sc2 / 2), rd(cs.w * sc2), rd(cs.h * sc2))
         }
@@ -965,9 +971,9 @@ private fun drawHud(g: G) {
             Triple("치피", "×" + String.format(java.util.Locale.US, "%.2f", m.cd), "#fb8"), Triple("범위", "+" + pc(m.ar - 1), "#9ef"), Triple("방어", pc(1 - m.am), "#8af"), Triple("경험", "+" + pc(tb("xp")), "#5fd8ff"))
         i2.forEachIndexed { i, (a, b, c) -> val x = 12.0 + (i and 1) * bw / 2; val y = 68.0 + (i shr 1) * 14; g.fillStyle = "#8a92b8"; g.fillText(a, x, y); g.fillStyle = c; g.fillText(b, x + 30, y) }
     }
-    val ks = S.ws.keys.toList(); val cw = 40.0; val x0 = rd(W / 2 - SAL - ks.size * cw / 2); val y0 = H - 38 - SAT - SAB
+    val ks = S.ws.keys.toList(); val cw = if (ks.isNotEmpty() && wspNew(ks[0]) != null) 48.0 else 40.0; val x0 = rd(W / 2 - SAL - ks.size * cw / 2); val y0 = H - 38 - SAT - SAB
     ks.forEachIndexed { i, k ->
-        val x = x0 + i * cw; val fz = WD[k]!!.fz; val c = wsp(k); val sc = if (c.w > 10) 1.6 else 2.0
+        val x = x0 + i * cw; val fz = WD[k]!!.fz; val c = wsp(k); val sc = if (wspNew(k) != null) minOf(1.0, (cw - 6) / c.w, 22 / c.h) else if (c.w > 10) 1.6 else 2.0
         pxPanel(g, x, y0, cw - 4, 28.0, "rgba(8,10,24,.6)", if (fz) "#ffd24a" else "#2c335c")
         g.drawImage(c, rd(x + (cw - 4) / 2 - c.w * sc / 2), rd(y0 + 10 - c.h * sc / 2), rd(c.w * sc), rd(c.h * sc))
         g.font(9.0, true); g.fillStyle = "#fff"; g.fillText("Lv" + S.ws[k]!!.l, x + 4, y0 + 25)

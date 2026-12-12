@@ -71,12 +71,12 @@ const FLOOR = {
   floor: { file: "art/floor.mjs", o: { mode: "base" }, fps: 1, max: 48, keep: true, colors: 48 },
   floor_g: { file: "art/floor.mjs", o: { mode: "glow" }, fps: 1, max: 16, keep: true, colors: 24 },
 };
-// 구조물·아이템(tools/art/obj.mjs, 2026-12-05): o_* 신전 받침·수정·상자·열린 상자·회복 샘·도전 비석·금화 항아리·금화, g_<종류> 경험치 보석(색은 게임 GS), cap_<h|m|b> 보급 캡슐(색은 CPD)
+// 구조물·아이템(tools/art/obj.mjs, 2026-12-05): o_* 신전 받침·수정·상자·열린 상자·회복 샘·도전 비석·금화 항아리·금화·독 덩어리(spit, 독침 사수 탄), g_<종류> 경험치 보석(색은 게임 GS), cap_<h|m|b> 보급 캡슐(색은 CPD)
 const objFx = (kind, per, max, extra) => ({ file: "art/obj.mjs", o: { kind, per, ...extra }, fps: 10, max, keep: true, colors: 40 });
 const gemFx = (shape, col, sz) => objFx("gem", 1.2, 1.2, { shape, col, sz });
 const OBJ = {
   o_shrine: objFx("shrine", 1, 0.1, { sc: 2.4 }), o_crystal: objFx("crystal", 0.8, 0.8, { sc: 2.2 }), o_chest: objFx("chest", 1, 0.1, { sc: 2.3 }), o_chesto: objFx("chesto", 1, 0.1, { sc: 2.3 }),
-  o_fount: objFx("fount", 0.8, 0.8, { sc: 2.2 }), o_obel: objFx("obel", 1.2, 1.2, { sc: 2.2 }), o_pot: objFx("pot", 1, 0.1, { sc: 2.2 }), o_coin: objFx("coin", 0.6, 0.6),
+  o_fount: objFx("fount", 0.8, 0.8, { sc: 2.2 }), o_obel: objFx("obel", 1.2, 1.2, { sc: 2.2 }), o_pot: objFx("pot", 1, 0.1, { sc: 2.2 }), o_coin: objFx("coin", 0.6, 0.6), o_spit: objFx("spit", 0.5, 0.5, { sc: 2 }),
   g_crawl: gemFx("di", ["#1a4fb0", "#2a8cff", "#8fd0ff"], 1.45), g_bat: gemFx("or", ["#b02068", "#ff4fa0", "#ff9fd0"], 1.45), g_split: gemFx("dr", ["#1c8a35", "#3ddc5a", "#9dffb0"], 1.45),
   g_charge: gemFx("sq", ["#b35a00", "#ff9a2a", "#ffd08a"], 1.4), g_bomb: gemFx("st", ["#c9a000", "#ffe14a", "#fff4a0"], 1.35), g_spit: gemFx("cr", ["#6a24b0", "#b45cff", "#e0b0ff"], 1.3),
   g_tank: gemFx("sq", ["#5a6e82", "#9fb4c8", "#e0eaf2"], 2.1), g_boss: gemFx("st", ["#a01010", "#ff3b3b", "#ffa0a0"], 2.9), g_mini: gemFx("dr", ["#1c8a35", "#3ddc5a", "#9dffb0"], 0.85),
@@ -85,6 +85,35 @@ const OBJ = {
 // 아이콘(tools/art/icon.mjs, 2026-12-05): 게임 IC(10×10)·ICP를 HTML에서 읽어 20×20으로 다시 그린 시트. 칸 순서는 k(쉼표로 이은 아이콘 이름)
 const ICS = (() => { const h = readFileSync(HTML, "utf8"), a = h.indexOf("const ICP="), b = h.indexOf("const icDefs"); return new Function(h.slice(a, b) + ";return {ICP, IC};")(); })();
 const ICONS = { icons: { file: "art/icon.mjs", o: { icons: ICS.IC, keys: Object.keys(ICS.IC), pal: ICS.ICP }, fps: 1, max: Object.keys(ICS.IC).length, keep: true, colors: 100 } };
+// 무기(tools/art/weapon.mjs, 2026-12-12): 게임 WD(무기 36종)·WV(모양·색)를 HTML에서 읽는다. 칸 0..N-1 큰 그림, N..2N-1 작은 그림(등에 멘 무기),
+// 순서는 k. 무기마다 그림이 차지하는 칸이 달라 bb로 칸별 경계 상자(b: "x,y,w,h|...")를 함께 저장한다
+const WPN = (() => {
+  const h = readFileSync(HTML, "utf8"), a = h.indexOf("const WSH="), b = h.indexOf("const shd=");
+  const { WV } = new Function(h.slice(a, b) + ";return {WV};")();
+  // WD: 기본 무기 + 특수 합체(Object.assign) + 색만 다른 합체(GFR.forEach로 gf_*)까지 그 부분 코드를 그대로 돌려서 읽음
+  const s = h.indexOf("const WD="), f = h.indexOf("GFR.forEach(", s), e = h.indexOf("\n", f);
+  const WD = new Function(h.slice(s, e) + ";return WD;")();
+  const x6 = (c) => (c.length === 4 ? "#" + [...c.slice(1)].map((v) => v + v).join("") : c).toLowerCase();
+  const rgb = (c) => [1, 3, 5].map((i) => parseInt(x6(c).slice(i, i + 2), 16)), hx = (v) => "#" + v.map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0")).join("");
+  const mixc = (c1, c2, k) => { const A = rgb(c1), B = rgb(c2); return hx(A.map((v, i) => v + (B[i] - v) * k)); };
+  // 기본 무기·특수 합체: 예전 그림의 색 역할을 그대로 (m 본체, l 밝은 부분, a 어두운 부분, e 빛, s 칼날 금속, e2 레일 끝)
+  const BASE = {
+    pulse: { m: "#4ab0ff", l: "#9fd8ff", a: "#1a5a9a", e: "#fff27a", s: "#9fd8ff" }, blade: { m: "#c9a000", l: "#ffe680", a: "#8a6a2a", s: "#dfe8f5" },
+    rail: { m: "#c050ff", l: "#e8a0ff", a: "#6a1a9a", e2: "#fff27a" }, grav: { m: "#8a5ae8", l: "#c8a8ff", a: "#4a2a8a" }, orbit: { m: "#4ac84a", l: "#a0ffa0", a: "#1a601a" },
+    arc: { m: "#c9a000", l: "#fff27a", a: "#8a7a30", e: "#fff27a", s: "#cfd6e8" }, frost: { m: "#5fd8ff", l: "#cff6ff", a: "#6a8aa8" }, mine: { m: "#c04030", l: "#ff8a70", a: "#401010", e: "#fff27a" },
+    fz_slash: { m: "#99eeff", l: "#cff6ff", a: "#4a6a8a", s: "#e8f8ff", e: "#99eeff" }, fz_core: { m: "#ff5ad8", l: "#ffb0ee", a: "#601a50" },
+    fz_storm: { m: "#ffd24a", l: "#fff0a0", a: "#a07a00", e: "#ffffff" }, fz_rail: { m: "#ff8a40", l: "#ffd0a0", a: "#a03a00", e2: "#ffffff" },
+    fz_blade: { m: "#ff9a2a", l: "#ffe0a0", a: "#a04a10", s: "#ffe0a0" },
+  };
+  const keys = Object.keys(WD), shapes = {}, pals = {};
+  for (const k of keys) {
+    const sh = WD[k].gd || (WV[k] && WV[k][0]) || k; shapes[k] = sh;
+    if (BASE[k]) { pals[k] = BASE[k]; continue; }
+    const c = x6(WD[k].c), l = mixc(c, "#ffffff", 0.5); // 색만 다른 합체 무기: 무기 색으로 본체·빛
+    pals[k] = { m: c, l, a: mixc(c, "#000000", 0.55), e: sh === "blade" ? l : "#ffffff", s: mixc("#e8f0ff", c, 0.3), e2: "#ffffff" };
+  }
+  return { weapons: { file: "art/weapon.mjs", o: { keys, shapes, pals }, fps: 1, max: keys.length * 2, keep: true, colors: 120, bb: true } };
+})();
 const KILL = { // 처치 연기: 몬스터 색 계열
   red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
   brown: ["#1a0c06", "#3a1a08", "#6a3a1a", "#94532a", "#b86a3a", "#e0a070", "#ffe0b8"],
@@ -138,6 +167,7 @@ export const FX = {
   ...FLOOR,
   ...OBJ,
   ...ICONS,
+  ...WPN,
   ...Object.fromEntries(Object.entries(KILL).map(([k, pal]) => ["k_" + k, { id: "spawn/poof", o: { palette: pal }, fps: 15, max: 0.6, seed: 5 }])),
 };
 
@@ -210,13 +240,15 @@ async function bake(key, s) {
   const q = quantize(crop, w, h, s.colors ?? 15), sheet = new Uint8Array(w * c * h * r);
   q.out.forEach((ix, i) => { const cx = (i % c) * w, cy = Math.floor(i / c) * h; for (let y = 0; y < h; y++) sheet.set(ix.subarray(y * w, y * w + w), (cy + y) * w * c + cx); });
   const data = pngIdx(w * c, h * r, sheet, q.plte, q.trns);
+  // bb: 칸마다 실제 그림이 있는 상자(칸 안 좌표) — 크기가 제각각인 그림(무기)을 칸 하나씩 잘라 쓸 때
+  const bb = s.bb ? crop.map((px) => { let a = w, b = h, c2 = -1, d2 = -1; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3]) { a = Math.min(a, x); c2 = Math.max(c2, x); b = Math.min(b, y); d2 = Math.max(d2, y); } return c2 < 0 ? "0,0,0,0" : [a, b, c2 - a + 1, d2 - b + 1].join(","); }).join("|") : null;
   if (PREVIEW) {
     mkdirSync(PREVIEW, { recursive: true });
     const strip = new Uint8ClampedArray(w * N * h * 4); // 확인용: 어두운 배경 위 가로 띠
     q.out.forEach((ix, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ix[y * w + x], b = (y * w * N + i * w + x) * 4, al = q.trns[v] / 255, cl = q.plte[v]; strip[b] = 13 + (cl[0] - 13) * al; strip[b + 1] = 16 + (cl[1] - 16) * al; strip[b + 2] = 32 + (cl[2] - 32) * al; strip[b + 3] = 255; } });
     writeFileSync(join(PREVIEW, key + ".png"), png(w * N, h, strip));
   }
-  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), ...(s.o && s.o.keys ? { k: s.o.keys.join(",") } : {}), d: data.toString("base64") };
+  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), ...(s.o && s.o.keys ? { k: s.o.keys.join(",") } : {}), ...(bb ? { b: bb } : {}), d: data.toString("base64") };
 }
 
 const out = {};

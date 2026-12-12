@@ -198,6 +198,14 @@ export function make(core) {
       if (sp < 0.25) { const a = Math.round(-1.6 * s), b = Math.round(-2.6 * s), big = sp > 0.06 && sp < 0.18; p.px(a, b, H("#ffffff")); if (big) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) p.px(a + dx, b + dy, R5[4]); }
       return;
     }
+    if (k === "spit") { // 독침 사수의 독 덩어리: 출렁이는 방울 + 안쪽 밝은 독 + 작은 물방울 2개가 둘레를 돈다
+      SC = o.sc || 1.5;
+      const V = L.ramp5("#7a1030", "#ff3b6b", INK, "#ffe0ea"), w = Math.sin(ph) * 0.35;
+      parts.push({ t: "e", x: 0, y: 0, rx: 3.3 + w, ry: 3.3 - w, rz: 2.8, z: 0, m: V, g: "v", gloss: 8, paint: (x, y, h, ti) => (((x + 0.4) ** 2 + (y + 0.3) ** 2) < 2.2 ? V[Math.min(4, ti + 1)] : V[ti]) });
+      for (let i = 0; i < 2; i++) { const a = ph + i * Math.PI; parts.push({ t: "e", x: 4 * Math.cos(a), y: 4 * Math.sin(a), rx: 0.95, ry: 0.95, rz: 0.9, z: Math.sin(a) > 0 ? 1 : -1, m: V, g: "d" + i, gloss: 4 }); }
+      parts.push({ t: "e", x: 0, y: 0, rx: 0.1, ry: 0.1, z: -99, m: V, emit: ["#ff3b6b", 0.35, 10] });
+      rim = "#ff9ab0";
+    }
     if (k === "cap") {
       SC = 1.6;
       const C5 = L.ramp5(mix(H(o.col), ink, 0.35), mix(H(o.col), H("#ffffff"), 0.35), INK);
