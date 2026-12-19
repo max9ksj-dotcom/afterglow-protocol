@@ -78,10 +78,12 @@ const FLOOR = {
 };
 // 구조물·아이템(tools/art/obj.mjs, 2026-12-05): o_* 신전 받침·수정·상자·열린 상자·회복 샘·도전 비석·금화 항아리·금화·독 덩어리(spit, 독침 사수 탄), g_<종류> 경험치 보석(색은 게임 GS), cap_<h|m|b> 보급 캡슐(색은 CPD)
 const objFx = (kind, per, max, extra) => ({ file: "art/obj.mjs", o: { kind, per, ...extra }, fps: 10, max, keep: true, colors: 40 });
+// 2px 도트(2026-12-19 "2px로 맞추기"): 건축물은 절반 크기(sc/2)로 그려 칸마다 2×2로 키움 → 예전 도트(캐릭터·몬스터·바닥 2배)와 칸 크기가 같음. 색도 줄임
+const objFx2 = (kind, per, max, sc, extra) => ({ ...objFx(kind, per, max, { sc: sc / 2, ...extra }), px: 2, colors: 24 });
 const gemFx = (shape, col, sz) => objFx("gem", 1.2, 1.2, { shape, col, sz });
 const OBJ = {
-  o_shrine: objFx("shrine", 1, 0.1, { sc: 2.4 }), o_crystal: objFx("crystal", 0.8, 0.8, { sc: 2.2 }), o_chest: objFx("chest", 1, 0.1, { sc: 2.3 }), o_chesto: objFx("chesto", 1, 0.1, { sc: 2.3 }),
-  o_fount: objFx("fount", 0.8, 0.8, { sc: 2.2 }), o_obel: objFx("obel", 1.2, 1.2, { sc: 2.2 }), o_pot: objFx("pot", 1, 0.1, { sc: 2.2 }), o_coin: objFx("coin", 0.6, 0.6), o_spit: objFx("spit", 0.5, 0.5, { sc: 2 }),
+  o_shrine: objFx2("shrine", 1, 0.1, 2.4), o_crystal: objFx2("crystal", 0.8, 0.8, 2.2), o_chest: objFx2("chest", 1, 0.1, 2.3), o_chesto: objFx2("chesto", 1, 0.1, 2.3),
+  o_fount: objFx2("fount", 0.8, 0.8, 2.2), o_obel: objFx2("obel", 1.2, 1.2, 2.2), o_pot: objFx2("pot", 1, 0.1, 2.2), o_coin: objFx("coin", 0.6, 0.6), o_spit: objFx2("spit", 0.5, 0.5, 2),
   g_crawl: gemFx("di", ["#1a4fb0", "#2a8cff", "#8fd0ff"], 1.45), g_bat: gemFx("or", ["#b02068", "#ff4fa0", "#ff9fd0"], 1.45), g_split: gemFx("dr", ["#1c8a35", "#3ddc5a", "#9dffb0"], 1.45),
   g_charge: gemFx("sq", ["#b35a00", "#ff9a2a", "#ffd08a"], 1.4), g_bomb: gemFx("st", ["#c9a000", "#ffe14a", "#fff4a0"], 1.35), g_spit: gemFx("cr", ["#6a24b0", "#b45cff", "#e0b0ff"], 1.3),
   g_tank: gemFx("sq", ["#5a6e82", "#9fb4c8", "#e0eaf2"], 2.1), g_boss: gemFx("st", ["#a01010", "#ff3b3b", "#ffa0a0"], 2.9), g_mini: gemFx("dr", ["#1c8a35", "#3ddc5a", "#9dffb0"], 0.85),
@@ -117,7 +119,8 @@ const WPN = (() => {
     const c = x6(WD[k].c), l = mixc(c, "#ffffff", 0.5); // 색만 다른 합체 무기: 무기 색으로 본체·빛
     pals[k] = { m: c, l, a: mixc(c, "#000000", 0.55), e: sh === "blade" ? l : "#ffffff", s: mixc("#e8f0ff", c, 0.3), e2: "#ffffff" };
   }
-  return { weapons: { file: "art/weapon.mjs", o: { keys, shapes, pals }, fps: 1, max: keys.length * 2, keep: true, colors: 120, bb: true } };
+  // 2px 도트(2026-12-19): 손에 든 그림 0.75배·등에 멘 그림 0.55배로 그려 2×2로 키움 → 손에 든 무기 길이 약 26~30px(예전 1px 그림 36~41px보다 작게)
+  return { weapons: { file: "art/weapon.mjs", o: { keys, shapes, pals, scs: [0.75, 0.55] }, fps: 1, max: keys.length * 2, keep: true, colors: 120, bb: true, px: 2 } };
 })();
 const KILL = { // 처치 연기: 몬스터 색 계열
   red: ["#14040a", "#3a0a14", "#6a1a28", "#a8243a", "#d8384a", "#ff7080", "#ffd0d4"],
@@ -178,7 +181,7 @@ export const FX = {
 
 // 색 줄이기: 이펙트마다 15색(미디언 컷) + 투명도 3단계(0·절반·불투명)를 4×4 바이어 점무늬로 → 도트 느낌, 용량 1/5 이하
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-function quantize(frames, w, h, N = 15) {
+function quantize(frames, w, h, N = 15, P = 1) {
   const pts = [];
   for (const px of frames) for (let j = 0; j < px.length; j += 4) if (px[j + 3] >= 24) pts.push([px[j], px[j + 1], px[j + 2]]);
   let boxes = [pts];
@@ -194,7 +197,8 @@ function quantize(frames, w, h, N = 15) {
   const idx = (r, g, b) => { const k = (r << 16) | (g << 8) | b; let v = near.get(k); if (v === undefined) { let bd = 1e9; pal.forEach((q, i) => { const d = (q[0] - r) ** 2 * 3 + (q[1] - g) ** 2 * 4 + (q[2] - b) ** 2 * 2; if (d < bd) { bd = d; v = i; } }); near.set(k, v); } return v; };
   // 색표: 0 = 투명, 1..N = 절반 투명, N+1..2N = 불투명
   const plte = [[0, 0, 0], ...pal, ...pal], trns = [0, ...pal.map(() => 128), ...pal.map(() => 255)];
-  const out = frames.map((px) => { const o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = (y * w + x) * 4, a = px[j + 3] / 255; if (a < 0.1) continue; const th = BAYER[(y & 3) * 4 + (x & 3)], lv = a >= 0.5 ? (a - 0.5) * 2 > th ? 2 : 1 : a * 2 > th ? 1 : 0; if (lv) o[y * w + x] = idx(px[j], px[j + 1], px[j + 2]) + 1 + (lv === 2 ? pal.length : 0); } return o; });
+  const out = frames.map((px) => { const o = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const j = (y * w + x) * 4, a = px[j + 3] / 255; if (a < 0.1) continue; const th = BAYER[((y / P | 0) & 3) * 4 + ((x / P | 0) & 3)], // 반투명 점무늬도 도트 칸(P×P) 단위로
+       lv = a >= 0.5 ? (a - 0.5) * 2 > th ? 2 : 1 : a * 2 > th ? 1 : 0; if (lv) o[y * w + x] = idx(px[j], px[j + 1], px[j + 2]) + 1 + (lv === 2 ? pal.length : 0); } return o; });
   return { plte, trns, out };
 }
 function pngIdx(w, h, ix, plte, trns) {
@@ -240,9 +244,12 @@ async function bake(key, s) {
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (const px of frames) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) throw new Error(key + ": 빈 효과");
-  const w = x1 - x0 + 1, h = y1 - y0 + 1, c = Math.min(N, Math.max(1, Math.ceil(Math.sqrt(N * h / w)))), r = Math.ceil(N / c);
-  const crop = frames.map((px) => { const o = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) o.set(px.subarray(((y + y0) * W + x0) * 4, ((y + y0) * W + x1 + 1) * 4), y * w * 4); return o; });
-  const q = quantize(crop, w, h, s.colors ?? 15), sheet = new Uint8Array(w * c * h * r);
+  const w0 = x1 - x0 + 1, h0 = y1 - y0 + 1, P = s.px ?? 1;
+  let crop = frames.map((px) => { const o = new Uint8ClampedArray(w0 * h0 * 4); for (let y = 0; y < h0; y++) o.set(px.subarray(((y + y0) * W + x0) * 4, ((y + y0) * W + x1 + 1) * 4), y * w0 * 4); return o; });
+  // px: 도트 1칸 크기(2026-12-19 "2px로 맞추기"). 절반 크기로 그린 그림을 칸마다 P×P로 키워 예전 도트(2배)와 칸 크기를 맞춘다. 원점·칸 상자도 P배
+  if (P > 1) crop = crop.map((px) => { const o = new Uint8ClampedArray(w0 * P * h0 * P * 4); for (let y = 0; y < h0 * P; y++) for (let x = 0; x < w0 * P; x++) { const si = ((Math.floor(y / P) * w0) + Math.floor(x / P)) * 4, di = (y * w0 * P + x) * 4; o[di] = px[si]; o[di + 1] = px[si + 1]; o[di + 2] = px[si + 2]; o[di + 3] = px[si + 3]; } return o; });
+  const w = w0 * P, h = h0 * P, c = Math.min(N, Math.max(1, Math.ceil(Math.sqrt(N * h / w)))), r = Math.ceil(N / c);
+  const q = quantize(crop, w, h, s.colors ?? 15, P), sheet = new Uint8Array(w * c * h * r);
   q.out.forEach((ix, i) => { const cx = (i % c) * w, cy = Math.floor(i / c) * h; for (let y = 0; y < h; y++) sheet.set(ix.subarray(y * w, y * w + w), (cy + y) * w * c + cx); });
   const data = pngIdx(w * c, h * r, sheet, q.plte, q.trns);
   // bb: 칸마다 실제 그림이 있는 상자(칸 안 좌표) — 크기가 제각각인 그림(무기)을 칸 하나씩 잘라 쓸 때
@@ -253,7 +260,7 @@ async function bake(key, s) {
     q.out.forEach((ix, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ix[y * w + x], b = (y * w * N + i * w + x) * 4, al = q.trns[v] / 255, cl = q.plte[v]; strip[b] = 13 + (cl[0] - 13) * al; strip[b + 1] = 16 + (cl[1] - 16) * al; strip[b + 2] = 32 + (cl[2] - 32) * al; strip[b + 3] = 255; } });
     writeFileSync(join(PREVIEW, key + ".png"), png(w * N, h, strip));
   }
-  return { w, h, ox: OX - x0, oy: OY - y0, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), ...(s.o && s.o.keys ? { k: s.o.keys.join(",") } : {}), ...(bb ? { b: bb } : {}), d: data.toString("base64") };
+  return { w, h, ox: (OX - x0) * P, oy: (OY - y0) * P, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), ...(s.o && s.o.keys ? { k: s.o.keys.join(",") } : {}), ...(bb ? { b: bb } : {}), d: data.toString("base64") };
 }
 
 const out = {};

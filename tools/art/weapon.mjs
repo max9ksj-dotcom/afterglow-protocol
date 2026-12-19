@@ -86,8 +86,10 @@ export function make(core) {
   function draw(p, t, o) {
     const N = o.keys.length, i = Math.round(t), key = o.keys[i % N], small = i >= N;
     if (!key) return;
-    const shape = o.shapes[key], P = o.pals[key], SC = small ? 1 : 2;
-    const q = L.scale(parts(shape, P), SC);
+    const shape = o.shapes[key], P = o.pals[key], SC = (o.scs || [2, 1])[small ? 1 : 0]; // scs: [손에 든 그림, 등에 멘 그림] 배율(2px 도트일 때 굽기 도구가 줄여서 넘김)
+    // 작게 그릴 때(SC < 1) 가는 조각(칼날·손잡이·전선)이 사라지지 않게 반지름·반폭을 최소 0.6칸으로
+    const mn = SC < 1 ? 0.6 : 0, cl = (v) => (v == null ? v : Math.max(mn, v));
+    const q = L.scale(parts(shape, P), SC).map((r) => (mn ? { ...r, r: cl(r.r), r1: r.r1 == null ? r.r1 : Math.max(mn * 0.7, r.r1), rx: cl(r.rx), ry: cl(r.ry), w: cl(r.w), h: cl(r.h) } : r));
     L.render(p, q, L.bbox(q, 2), { ink: INK, rim: P.l || P.m, rimK: 0.35 });
   }
   return { meta, draw };
