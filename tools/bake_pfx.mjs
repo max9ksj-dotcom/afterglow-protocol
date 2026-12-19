@@ -29,6 +29,9 @@ const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff"
 const HEAL = ["#08201a", "#0f3f2c", "#17663e", "#24924e", "#3ec466", "#5dff8a", "#c8ffd8", "#ffffff"];
 const BOSS = ["#2a0606", "#5a0e0a", "#a01c10", "#e03a1c", "#ff5a3a", "#ff8a5a", "#ffd2b0", "#ffffff"]; // 보스 공격(위험) 주황빨강
 const RED = ["#1a0408", "#4a0a14", "#8a1424", "#c8243a", "#ff3b6b", "#ff7a9a", "#ffd0dc", "#ffffff"]; // 적 탄환 분홍빨강
+// 2026-12-19 요청 "모션(이펙트)·무기·건축물 말고는 전으로 롤백": 캐릭터(pc_*)·몬스터·엘리트·보스(m_/e_/b_*)·맵 바닥(floor, floor_g) 그림은 굽지 않는다
+// → 게임이 예전 도트(HSC·ES·TL)로 그린다. 무기·구조물·아이템·아이콘·이펙트는 그대로 굽는다. 새 그림을 다시 쓰려면 NEWART = true
+const NEWART = false;
 // 플레이어 캐릭터(tools/art/hero.mjs, 2026-12-05): 게임 CHR의 pal과 같은 색 + 머리 장식(acc, 장식 색 ac). pc_<id>_i 서 있기(0.8초), pc_<id>_w 걷기(0.6초)
 const HEROES = {
   kai: [{ o: "#14102a", h: "#2c335c", H: "#5560a8", v: "#5fd8ff", V: "#e0faff", a: "#ffb347", A: "#c4701f", w: "#fff", g: "#3a3f66" }, "", "#ffffff"],
@@ -164,9 +167,9 @@ export const FX = {
   mana_v: { id: "arcane/mana-burst", o: { palette: VIOLET }, fps: 15, from: 0.25, max: 1.3, seed: 9 },
   beam_r: { id: "arcane/arcane-beam", o: { palette: BOSS }, fps: 20, max: 0.35, seed: 10 },
   phit: { id: "impacts/hit-spark", o: { palette: RED, height: 0, aim: 0 }, fps: 24, max: 0.32, seed: 4 },
-  ...Object.fromEntries(Object.entries(HEROES).flatMap(([id, [pal, acc, ac]]) => [["idle", "i", 0.8], ["walk", "w", 0.6]].map(([mode, k, max]) => ["pc_" + id + "_" + k, { file: "art/hero.mjs", o: { pal, acc, ac, mode }, fps: 10, max, keep: true, colors: 48 }]))),
-  ...MONS,
-  ...FLOOR,
+  ...(NEWART ? Object.fromEntries(Object.entries(HEROES).flatMap(([id, [pal, acc, ac]]) => [["idle", "i", 0.8], ["walk", "w", 0.6]].map(([mode, k, max]) => ["pc_" + id + "_" + k, { file: "art/hero.mjs", o: { pal, acc, ac, mode }, fps: 10, max, keep: true, colors: 48 }]))) : {}),
+  ...(NEWART ? MONS : {}),
+  ...(NEWART ? FLOOR : {}),
   ...OBJ,
   ...ICONS,
   ...WPN,
