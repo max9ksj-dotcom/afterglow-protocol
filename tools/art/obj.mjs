@@ -96,7 +96,7 @@ export function make(core) {
       }
       blit(p, buf);
       for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (Math.sin(ph * 2) > 0.6) p.px(Math.round(-2.2 * S2) + dx, Math.round((cy - 2) * S2) + dy, H(dx || dy ? "#c8f4ff" : "#ffffff"));
-      p.glow(0, cy * S2, 16, H("#5fd8ff"), 0.45);
+      p.glow(0, cy * S2, 16 * S2 / 2.2, H("#5fd8ff"), 0.45);
       return;
     }
     if (k === "chest" || k === "chesto") {
