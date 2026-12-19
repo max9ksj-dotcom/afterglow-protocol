@@ -12,7 +12,7 @@ import org.json.JSONObject
 
 // ===== pixelfx 도트 이펙트 (https://github.com/patch-gg/pixelfx, MIT License, Copyright (c) 2026 Patch, Hugo Duprez) =====
 // 웹판 PFX/pfx/pfxUpd/drawPfx와 같음. tools/bake_pfx.mjs가 미리 그린 프레임 시트(PNG)를 gamedata.json의 PFX에서 읽어 재생만 한다
-class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1, val k: String = "", val b: String = "")
+class PfxD(val w: Int, val h: Int, val ox: Int, val oy: Int, val n: Int, val fps: Double, val c: Int, val s: Spr, val dirs: Int = 1, val k: String = "", val b: String = "", val px: Int = 1)
 val PFXD = HashMap<String, PfxD>()
 class Px(val k: String, val x: Double, val y: Double, val s: Double, val f: Double, val d: Int = 0, val fp: Boolean = false, val rot: Double? = null, val lx: Double = 1.0) { var t = 0.0 }
 const val PXC = 70
@@ -23,7 +23,7 @@ fun loadPfx(o: JSONObject) {
         val d = o.getJSONObject(k)
         val bytes = Base64.decode(d.getString("d"), Base64.DEFAULT)
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inScaled = false }) ?: continue
-        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b), d.optInt("dirs", 1), d.optString("k", ""), d.optString("b", ""))
+        PFXD[k] = PfxD(d.getInt("w"), d.getInt("h"), d.getInt("ox"), d.getInt("oy"), d.getInt("n"), d.getDouble("fps"), d.getInt("c"), Spr(b), d.optInt("dirs", 1), d.optString("k", ""), d.optString("b", ""), d.optInt("px", 1))
     }
 }
 /** k 효과를 (x,y)에 재생: 원점은 효과의 바닥(발밑), sc 배율(정수), fl 좌우 뒤집기, dk 방향 번호(여러 방향으로 구운 효과), fp 플레이어를 따라감 */
@@ -80,19 +80,19 @@ val PFW = HashMap<String, Spr>()
 val PFH = HashMap<String, Spr>()
 /** 시트 k의 흰색판(피격 번쩍임) */
 fun pfxWhite(k: String): Spr? { PFW[k]?.let { return it }; val D = PFXD[k] ?: return null; return tintC(D.s, "#ffffff", 1.0).also { PFW[k] = it } }
-/** 그림 바깥 1px 흰 테두리만(몸 안은 비움): 칸마다 사방 1px씩 넓힌 시트 → sprDraw(..., src, 1) */
+/** 그림 바깥 흰 테두리만(몸 안은 비움, 두께 = 도트 1칸 D.px): 칸마다 사방 q px씩 넓힌 시트 → sprDraw(..., src, q) */
 fun pfxHalo(k: String): Spr? {
     PFH[k]?.let { return it }
     val D = PFXD[k] ?: return null; val w = pfxWhite(k) ?: return null
-    val W = D.w + 2; val H = D.h + 2
+    val q = D.px; val W = D.w + 2 * q; val H = D.h + 2 * q
     val b = Bitmap.createBitmap(W * D.c, H * ((D.n + D.c - 1) / D.c), Bitmap.Config.ARGB_8888)
     val cv = Canvas(b); val p = Paint().apply { isFilterBitmap = false }
     val po = Paint().apply { isFilterBitmap = false; xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) }
     val sr = Rect(); val dr = Rect()
     for (i in 0 until D.n) {
-        val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h; val dx = (i % D.c) * W + 1; val dy = (i / D.c) * H + 1
+        val sx = (i % D.c) * D.w; val sy = (i / D.c) * D.h; val dx = (i % D.c) * W + q; val dy = (i / D.c) * H + q
         sr.set(sx, sy, sx + D.w, sy + D.h)
-        for ((ox, oy) in listOf(Pair(-1, 0), Pair(1, 0), Pair(0, -1), Pair(0, 1))) { dr.set(dx + ox, dy + oy, dx + ox + D.w, dy + oy + D.h); cv.drawBitmap(w.b, sr, dr, p) }
+        for ((ox, oy) in listOf(Pair(-q, 0), Pair(q, 0), Pair(0, -q), Pair(0, q))) { dr.set(dx + ox, dy + oy, dx + ox + D.w, dy + oy + D.h); cv.drawBitmap(w.b, sr, dr, p) }
         dr.set(dx, dy, dx + D.w, dy + D.h); cv.drawBitmap(D.s.b, sr, dr, po)
     }
     return Spr(b).also { PFH[k] = it }
@@ -127,20 +127,22 @@ fun eLook(e: En): Sh? {
 }
 /** 적이 플레이어 쪽을 보게(그림은 오른쪽을 봄): 가로 차이 6px 넘게 바뀌어야 돌아섬 */
 fun eFace(e: En): Double { val d = P.x - e.x; if (d < -6) e.fd = -1.0 else if (d > 6) e.fd = 1.0; return e.fd }
-/** 3페이지 ERROR_CLONE·거울 층: 캐릭터 걷기 시트를 칸마다 '오염된 복제'(cloneSpr, 사방 2px 넓어짐)로 바꾼 시트, 2배로 그림 */
+/** 3페이지 ERROR_CLONE·거울 층: 캐릭터 걷기 시트를 칸마다 '오염된 복제'(cloneSpr, 사방 2칸 넓어짐)로 바꾼 시트. 도트 칸이 2px 이상(D.px)이면
+ *  칸 크기로 줄여 복제 → 예전처럼 e.sc배(5배)로 그림, 1px 그림이면 그대로 복제해 2배로 */
 private val RVS = HashMap<String, Sh>()
 fun rvSheet(id: String): Sh? {
     RVS[id]?.let { return it }
     val D = PFXD["pc_${id}_w"] ?: return null
-    val W = D.w + 4; val H = D.h + 4
+    val q = D.px; val w0 = D.w / q; val h0 = D.h / q; val W = w0 + 4; val H = h0 + 4
     val b = Bitmap.createBitmap(W * D.c, H * ((D.n + D.c - 1) / D.c), Bitmap.Config.ARGB_8888)
     val cv = Canvas(b); val p = Paint().apply { isFilterBitmap = false }; val dr = Rect()
     for (i in 0 until D.n) {
-        val cl = cloneSpr(Spr(Bitmap.createBitmap(D.s.b, (i % D.c) * D.w, (i / D.c) * D.h, D.w, D.h)))
+        val fr = Bitmap.createBitmap(D.s.b, (i % D.c) * D.w, (i / D.c) * D.h, D.w, D.h)
+        val cl = cloneSpr(Spr(if (q > 1) Bitmap.createScaledBitmap(fr, w0, h0, false) else fr))
         val dx = (i % D.c) * W; val dy = (i / D.c) * H; dr.set(dx, dy, dx + W, dy + H); cv.drawBitmap(cl.b, null, dr, p)
     }
     val s = Spr(b)
-    return Sh(ShD(W, H, D.ox + 2, D.oy + 2, D.n, D.c, D.fps), s, tintC(s, "#fff", 1.0), s, 2.5).also { RVS[id] = it }
+    return Sh(ShD(W, H, D.ox / q + 2, D.oy / q + 2, D.n, D.c, D.fps), s, tintC(s, "#fff", 1.0), s, if (q > 1) 1.0 else 2.5).also { RVS[id] = it }
 }
 /** 시트 L(그림 im)의 t초 장면을 원점이 지금 좌표의 (0,0)에 오게 m배로. fl 좌우 뒤집기, gl>0이면 가로 8조각이 ±gl/2 칸씩 어긋나는 글리치 */
 fun shDraw(g: G, L: ShD, im: Spr, m: Double, fl: Boolean, t: Double, gl: Double) {

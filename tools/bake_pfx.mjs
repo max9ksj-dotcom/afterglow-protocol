@@ -29,9 +29,15 @@ const VIOLET = ["#140a26", "#2b1252", "#481c88", "#6b2cc0", "#9a48ec", "#c684ff"
 const HEAL = ["#08201a", "#0f3f2c", "#17663e", "#24924e", "#3ec466", "#5dff8a", "#c8ffd8", "#ffffff"];
 const BOSS = ["#2a0606", "#5a0e0a", "#a01c10", "#e03a1c", "#ff5a3a", "#ff8a5a", "#ffd2b0", "#ffffff"]; // 보스 공격(위험) 주황빨강
 const RED = ["#1a0408", "#4a0a14", "#8a1424", "#c8243a", "#ff3b6b", "#ff7a9a", "#ffd0dc", "#ffffff"]; // 적 탄환 분홍빨강
-// 2026-12-19 요청 "모션(이펙트)·무기·건축물 말고는 전으로 롤백": 캐릭터(pc_*)·몬스터·엘리트·보스(m_/e_/b_*)·맵 바닥(floor, floor_g) 그림은 굽지 않는다
-// → 게임이 예전 도트(HSC·ES·TL)로 그린다. 무기·구조물·아이템·아이콘·이펙트는 그대로 굽는다. 새 그림을 다시 쓰려면 NEWART = true
-const NEWART = false;
+// 캐릭터·몬스터·엘리트·보스·맵 바닥 그림을 어떤 것으로 굽나(ART):
+// "dot"(2026-12-19 "분석한 도트를 기반으로 다시"): tools/art/dots.mjs의 손으로 찍은 도트. 예전 도트 규칙(16칸, 칸 하나 2px·엘리트 3px·보스 3/4px,
+//        색 10개 안팎, 단순한 명암)을 따르는 새 디자인. tools/art/dot.mjs가 그리고 px로 칸 크기만큼 키운다
+// "smooth"(2026-12-05): hero/mon/floor.mjs의 1px pixelfx 그림(많은 색·매끈한 명암)
+// "old"(2026-12-19 롤백): 굽지 않음 → 게임이 예전 도트(HSC·ES·TL)로 그린다
+const ART = process.argv.includes("--art") ? process.argv[process.argv.indexOf("--art") + 1] : "dot";
+const NEWART = ART === "smooth";
+const DOTS = await import(pathToFileURL(join(import.meta.dirname, "art/dots.mjs")).href);
+const dotFx = (d, px, colors = 24) => ({ file: "art/dot.mjs", o: d, fps: d.fps, max: d.frames.length / d.fps, keep: true, colors, px });
 // 플레이어 캐릭터(tools/art/hero.mjs, 2026-12-05): 게임 CHR의 pal과 같은 색 + 머리 장식(acc, 장식 색 ac). pc_<id>_i 서 있기(0.8초), pc_<id>_w 걷기(0.6초)
 const HEROES = {
   kai: [{ o: "#14102a", h: "#2c335c", H: "#5560a8", v: "#5fd8ff", V: "#e0faff", a: "#ffb347", A: "#c4701f", w: "#fff", g: "#3a3f66" }, "", "#ffffff"],
@@ -76,6 +82,19 @@ const FLOOR = {
   floor: { file: "art/floor.mjs", o: { mode: "base" }, fps: 1, max: 48, keep: true, colors: 48 },
   floor_g: { file: "art/floor.mjs", o: { mode: "glow" }, fps: 1, max: 16, keep: true, colors: 24 },
 };
+// 손 도트(ART "dot"): 캐릭터 pc_<id>_i 서 있기(장면 4개, 초당 5)·_w 걷기(4개, 초당 8), 몬스터 m_<종류>(px 2, 분열체 새끼 mini만 1),
+// 엘리트 e_<종류>(px 3, 거신 4), 보스 b_beast(px 3)·b_error(px 4), 바닥 floor(16×16칸 타일 48개)·floor_g(빛 번짐 16개). px = 게임 ESH의 기준 배율
+function DOT_ART() {
+  const R = {};
+  for (const [id, [pal, acc, ac]] of Object.entries(HEROES)) for (const [mode, k] of [["idle", "i"], ["walk", "w"]]) R["pc_" + id + "_" + k] = dotFx(DOTS.hero(pal, acc, ac, mode), 2, 16);
+  for (const k of ["crawl", "charge", "split", "mini", "spit", "bomb", "tank", "worm"]) R["m_" + k] = dotFx(DOTS.mon(k, 0), k === "mini" ? 1 : 2, 16);
+  for (const k of ["crawl", "split", "charge", "spit", "bomb", "tank", "worm"]) R["e_" + k] = dotFx(DOTS.elite(k), k === "tank" ? 4 : 3, 16);
+  R.b_beast = dotFx(DOTS.beast(), 3, 16);
+  R.b_error = dotFx(DOTS.error(), 4, 16);
+  R.floor = dotFx(DOTS.floor(), 2, 32);
+  R.floor_g = dotFx(DOTS.floorGlow(), 2, 8);
+  return R;
+}
 // 구조물·아이템(tools/art/obj.mjs, 2026-12-05): o_* 신전 받침·수정·상자·열린 상자·회복 샘·도전 비석·금화 항아리·금화·독 덩어리(spit, 독침 사수 탄), g_<종류> 경험치 보석(색은 게임 GS), cap_<h|m|b> 보급 캡슐(색은 CPD)
 const objFx = (kind, per, max, extra) => ({ file: "art/obj.mjs", o: { kind, per, ...extra }, fps: 10, max, keep: true, colors: 40 });
 // 2px 도트(2026-12-19 "2px로 맞추기"): 건축물은 절반 크기(sc/2)로 그려 칸마다 2×2로 키움 → 예전 도트(캐릭터·몬스터·바닥 2배)와 칸 크기가 같음. 색도 줄임
@@ -173,6 +192,7 @@ export const FX = {
   ...(NEWART ? Object.fromEntries(Object.entries(HEROES).flatMap(([id, [pal, acc, ac]]) => [["idle", "i", 0.8], ["walk", "w", 0.6]].map(([mode, k, max]) => ["pc_" + id + "_" + k, { file: "art/hero.mjs", o: { pal, acc, ac, mode }, fps: 10, max, keep: true, colors: 48 }]))) : {}),
   ...(NEWART ? MONS : {}),
   ...(NEWART ? FLOOR : {}),
+  ...(ART === "dot" ? DOT_ART() : {}),
   ...OBJ,
   ...ICONS,
   ...WPN,
@@ -260,7 +280,7 @@ async function bake(key, s) {
     q.out.forEach((ix, i) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = ix[y * w + x], b = (y * w * N + i * w + x) * 4, al = q.trns[v] / 255, cl = q.plte[v]; strip[b] = 13 + (cl[0] - 13) * al; strip[b + 1] = 16 + (cl[1] - 16) * al; strip[b + 2] = 32 + (cl[2] - 32) * al; strip[b + 3] = 255; } });
     writeFileSync(join(PREVIEW, key + ".png"), png(w * N, h, strip));
   }
-  return { w, h, ox: (OX - x0) * P, oy: (OY - y0) * P, n, fps: s.fps, c, ...(dirs > 1 ? { dirs } : {}), ...(s.o && s.o.keys ? { k: s.o.keys.join(",") } : {}), ...(bb ? { b: bb } : {}), d: data.toString("base64") };
+  return { w, h, ox: (OX - x0) * P, oy: (OY - y0) * P, n, fps: s.fps, c, ...(P > 1 ? { px: P } : {}), ...(dirs > 1 ? { dirs } : {}), ...(s.o && s.o.keys ? { k: s.o.keys.join(",") } : {}), ...(bb ? { b: bb } : {}), d: data.toString("base64") };
 }
 
 const out = {};
