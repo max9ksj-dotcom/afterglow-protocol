@@ -520,9 +520,10 @@ private fun floorSeams(x: G, cx: Int, cy: Int) {
             val X = ((bx * 2 + a) * 32).toDouble(); val Y = ((by * 2 + b) * 32).toDouble(); val Wp = q[2] * 32.0; val Hp = q[3] * 32.0
             val v = (hsh(gx * 31 + a, gy * 17 + b) and 3L).toInt()
             if (v == 1 || v == 2) { x.fillStyle = if (v == 1) "rgba(120,140,255,.035)" else "rgba(0,0,0,.12)"; x.fillRect(X, Y, Wp, Hp) }
-            x.fillStyle = "#10152c"; x.fillRect(X + 1, Y + Hp - 1, Wp - 1, 1.0); x.fillRect(X + Wp - 1, Y + 1, 1.0, Hp - 1)
-            x.fillStyle = "#080a17"; x.fillRect(X, Y, Wp, 1.0); x.fillRect(X, Y, 1.0, Hp)
-            x.fillStyle = "#20284d"; x.fillRect(X + 1, Y + 1, Wp - 2, 1.0); x.fillRect(X + 1, Y + 1, 1.0, Hp - 2)
+            // 선 굵기 2px(도트 1칸, 2026-12-19)
+            x.fillStyle = "#10152c"; x.fillRect(X + 2, Y + Hp - 2, Wp - 2, 2.0); x.fillRect(X + Wp - 2, Y + 2, 2.0, Hp - 2)
+            x.fillStyle = "#080a17"; x.fillRect(X, Y, Wp, 2.0); x.fillRect(X, Y, 2.0, Hp)
+            x.fillStyle = "#20284d"; x.fillRect(X + 2, Y + 2, Wp - 4, 2.0); x.fillRect(X + 2, Y + 2, 2.0, Hp - 4)
         }
     }
 }
@@ -842,7 +843,7 @@ fun draw(g: G) {
             // 코드로 그린 캐릭터 시트(웹판과 같음): 바깥 흰 테두리 → 몸(피격 직후 흰색판, 무적 끝무렵 깜빡임)
             val flp = P.dr < 0; val bl = if (P.inv > 0 && P.inv <= .45 && odd(P.inv * 20)) .4 else 1.0
             val ho = pfxHalo(ck)
-            if (ho != null) { g.globalAlpha = .55 * bl; sprDraw(g, ck, px, py + 16, flp, P.at, ho, 1) }
+            if (ho != null) { g.globalAlpha = .55 * bl; sprDraw(g, ck, px, py + 16, flp, P.at, ho, PFXD[ck]!!.px) }
             g.globalAlpha = bl; sprDraw(g, ck, px, py + 16, flp, P.at, if (P.inv > .45) pfxWhite(ck) else null)
             g.globalAlpha = 1.0; drawHeld(g, px, py + 4)
         } else {
